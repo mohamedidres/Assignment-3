@@ -13,6 +13,14 @@ npm run dev
 
 Open the local URL printed by Vite.
 
+## Keyboard shortcuts
+
+- Ctrl/Cmd + Z undoes the last itinerary change.
+- Ctrl/Cmd + Y restores the last undone change.
+- Ctrl/Cmd + N opens Quick Add in Unscheduled Ideas when the browser delivers the shortcut. Browsers may reserve it for opening a new window. Use **Quick Add Activity** in the toolbar in that case.
+
+Undo and Redo use in-memory itinerary snapshots for the current session.
+
 ## Project commands
 
 - `npm run lint` checks the code with ESLint.

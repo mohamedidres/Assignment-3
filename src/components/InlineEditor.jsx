@@ -69,7 +69,7 @@ export default function InlineEditor({ title, onSave }) {
   }
 
   return (
-    <form onSubmit={saveTitle} className="space-y-2 text-sm">
+    <form onSubmit={saveTitle} data-inline-editor className="space-y-2 text-sm">
       <label className="grid gap-1 font-medium">
         Day title
         <input

@@ -297,3 +297,42 @@ export function tripReducer(state, action) {
       return state
   }
 }
+
+export const initialHistory = { past: [], present: initialState, future: [] }
+
+export function tripHistoryReducer(history, action) {
+  const { past, present, future } = history
+
+  switch (action.type) {
+    case 'UNDO':
+      if (past.length === 0) {
+        return history
+      }
+
+      return {
+        past: past.slice(0, -1),
+        present: past.at(-1),
+        future: [...future, present],
+      }
+
+    case 'REDO':
+      if (future.length === 0) {
+        return history
+      }
+
+      return {
+        past: [...past, present],
+        present: future.at(-1),
+        future: future.slice(0, -1),
+      }
+
+    default: {
+      const updatedTrip = tripReducer(present, action)
+      if (updatedTrip === present) {
+        return history
+      }
+
+      return { past: [...past, present], present: updatedTrip, future: [] }
+    }
+  }
+}

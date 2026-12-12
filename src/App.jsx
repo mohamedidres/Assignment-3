@@ -1,4 +1,5 @@
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import ActivityDetailModal from './components/ActivityDetailModal.jsx'
 import Header from './components/Header.jsx'
 import ItineraryBoard from './components/ItineraryBoard.jsx'
 import Toolbar from './components/Toolbar.jsx'
@@ -12,10 +13,12 @@ function readSelectedTag(params) {
 }
 
 export default function App() {
-  const { state, dispatch } = useContext(TripContext)
+  const { state, dispatch, canUndo, canRedo } = useContext(TripContext)
   const { trip, days, activities } = state
   const [currency, setCurrency] = useState('EGP')
   const [moveNotice, setMoveNotice] = useState(null)
+  const [historyNotice, setHistoryNotice] = useState(null)
+  const [isQuickAdding, setIsQuickAdding] = useState(false)
   const [searchQuery, setSearchQuery] = useState(
     () => new URLSearchParams(window.location.search).get('q') ?? '',
   )
@@ -23,6 +26,7 @@ export default function App() {
     readSelectedTag(new URLSearchParams(window.location.search)),
   )
   const activeDays = useMemo(() => days.filter((day) => !day.archived), [days])
+  const unscheduledDay = activeDays.find((day) => day.isUnscheduled)
   const activeActivities = useMemo(() => {
     const activeDayIds = new Set(activeDays.map((day) => day.id))
     return activities.filter((activity) => activeDayIds.has(activity.dayId))
@@ -37,7 +41,6 @@ export default function App() {
   } = useMemo(() => {
     const totalCost = totalActivityCost(activeActivities)
     const activeColumnCount = activeDays.length
-    const unscheduledDay = activeDays.find((day) => day.isUnscheduled)
     const scheduledCount = activeActivities.filter(
       (activity) => activity.dayId !== unscheduledDay?.id,
     ).length
@@ -51,7 +54,7 @@ export default function App() {
       remainingBudget: trip.budget - totalCost,
       budgetUsagePercentage: Number.isFinite(percentage) ? percentage : null,
     }
-  }, [activeActivities, activeDays, trip.budget])
+  }, [activeActivities, activeDays.length, trip.budget, unscheduledDay])
 
   const visibleActivities = useMemo(
     () => filterActivities(activeActivities, searchQuery, selectedTag),
@@ -108,6 +111,69 @@ export default function App() {
       document.getElementById(`activity-${confirmedMove.activityId}`)?.focus()
     }
   }, [confirmedMove])
+
+  const changeHistory = useCallback(
+    (type) => {
+      if ((type === 'UNDO' && !canUndo) || (type === 'REDO' && !canRedo)) {
+        return
+      }
+
+      dispatch({ type })
+      setMoveNotice(null)
+      setHistoryNotice((previous) => ({
+        sequence: (previous?.sequence ?? 0) + 1,
+        message: type === 'UNDO' ? 'Last change undone.' : 'Change restored.',
+      }))
+    },
+    [canUndo, canRedo, dispatch],
+  )
+
+  useEffect(() => {
+    function handleShortcut(event) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.shiftKey ||
+        (!event.ctrlKey && !event.metaKey)
+      ) {
+        return
+      }
+
+      const key = event.key.toLowerCase()
+      if (key !== 'z' && key !== 'y' && key !== 'n') {
+        return
+      }
+
+      const target =
+        event.target instanceof HTMLElement
+          ? event.target
+          : document.activeElement
+      if (
+        target?.isContentEditable ||
+        target?.closest('input, textarea, select') ||
+        document.querySelector('dialog[open], [data-inline-editor]')
+      ) {
+        return
+      }
+
+      event.preventDefault()
+      if (event.repeat) {
+        return
+      }
+
+      if (key === 'n') {
+        if (unscheduledDay) {
+          setIsQuickAdding(true)
+        }
+      } else {
+        changeHistory(key === 'z' ? 'UNDO' : 'REDO')
+      }
+    }
+
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [changeHistory, unscheduledDay])
 
   function clearFilters() {
     setSearchQuery('')
@@ -233,6 +299,12 @@ export default function App() {
           onClearFilters={clearFilters}
           matchingCount={visibleActivities.length}
           onAddDay={addDay}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={() => changeHistory('UNDO')}
+          onRedo={() => changeHistory('REDO')}
+          canQuickAdd={Boolean(unscheduledDay)}
+          onQuickAdd={() => setIsQuickAdding(true)}
           budget={trip.budget}
           totalCost={totalCost}
           scheduledCount={scheduledCount}
@@ -258,6 +330,23 @@ export default function App() {
             </span>
           )}
         </p>
+        <p className="sr-only" aria-live="polite" aria-atomic="true">
+          {historyNotice && (
+            <span key={historyNotice.sequence}>{historyNotice.message}</span>
+          )}
+        </p>
+        {isQuickAdding && unscheduledDay && (
+          <ActivityDetailModal
+            mode="add"
+            dayTitle={unscheduledDay.title}
+            currency={currency}
+            onSave={(fields) => {
+              addActivity(unscheduledDay.id, fields)
+              setIsQuickAdding(false)
+            }}
+            onClose={() => setIsQuickAdding(false)}
+          />
+        )}
       </main>
     </div>
   )

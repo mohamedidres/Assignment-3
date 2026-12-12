@@ -11,6 +11,12 @@ export default function Toolbar({
   onClearFilters,
   matchingCount,
   onAddDay,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  canQuickAdd,
+  onQuickAdd,
   budget,
   totalCost,
   scheduledCount,
@@ -56,7 +62,7 @@ export default function Toolbar({
   }
 
   const secondaryButtonClass =
-    'rounded-md border border-slate-300 bg-slate-100 px-3 py-2 font-medium text-slate-600'
+    'rounded-md border border-slate-300 bg-slate-100 px-3 py-2 font-medium text-slate-600 disabled:opacity-50'
 
   return (
     <section
@@ -107,16 +113,46 @@ export default function Toolbar({
         >
           Add Day
         </button>
-        <button type="button" disabled className={secondaryButtonClass}>
+        <button
+          type="button"
+          onClick={(event) => {
+            event.currentTarget.focus()
+            onQuickAdd()
+          }}
+          disabled={!canQuickAdd}
+          aria-keyshortcuts="Control+N Meta+N"
+          title="Ctrl+N or Cmd+N when available"
+          className={secondaryButtonClass}
+        >
+          Quick Add Activity
+        </button>
+        <button
+          type="button"
+          onClick={onUndo}
+          disabled={!canUndo}
+          aria-label="Undo last trip change"
+          aria-keyshortcuts="Control+Z Meta+Z"
+          title="Ctrl+Z or Cmd+Z"
+          className={secondaryButtonClass}
+        >
           Undo
         </button>
-        <button type="button" disabled className={secondaryButtonClass}>
+        <button
+          type="button"
+          onClick={onRedo}
+          disabled={!canRedo}
+          aria-label="Redo last undone trip change"
+          aria-keyshortcuts="Control+Y Meta+Y"
+          title="Ctrl+Y or Cmd+Y"
+          className={secondaryButtonClass}
+        >
           Redo
         </button>
       </div>
       {isAdding && (
         <form
           onSubmit={submitDay}
+          data-inline-editor
           className="w-full border-t border-slate-200 pt-3"
         >
           <div className="flex flex-wrap items-end gap-2">
@@ -182,6 +218,12 @@ Toolbar.propTypes = {
   onClearFilters: PropTypes.func.isRequired,
   matchingCount: PropTypes.number.isRequired,
   onAddDay: PropTypes.func.isRequired,
+  canUndo: PropTypes.bool.isRequired,
+  canRedo: PropTypes.bool.isRequired,
+  onUndo: PropTypes.func.isRequired,
+  onRedo: PropTypes.func.isRequired,
+  canQuickAdd: PropTypes.bool.isRequired,
+  onQuickAdd: PropTypes.func.isRequired,
   budget: PropTypes.number.isRequired,
   totalCost: PropTypes.number.isRequired,
   scheduledCount: PropTypes.number.isRequired,
