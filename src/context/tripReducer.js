@@ -1,0 +1,123 @@
+const sampleTimestamp = '2026-12-12T00:00:00.000Z'
+
+const days = [
+  {
+    id: '4e71d1dc-d183-4fd1-91d3-74a93de51de2',
+    title: 'Unscheduled Ideas',
+    archived: false,
+    isUnscheduled: true,
+    version: 1,
+    lastModifiedAt: sampleTimestamp,
+  },
+  {
+    id: '593f8b9d-a804-4d34-a391-31b0b407fa97',
+    title: 'Day 1: Arrival',
+    archived: false,
+    isUnscheduled: false,
+    version: 1,
+    lastModifiedAt: sampleTimestamp,
+  },
+  {
+    id: '76a298cc-2026-4456-a9fc-f836ab237125',
+    title: 'Day 2: Exploring',
+    archived: false,
+    isUnscheduled: false,
+    version: 1,
+    lastModifiedAt: sampleTimestamp,
+  },
+]
+
+const activities = [
+  {
+    id: '02bbe5b1-86bb-4098-95e6-e137db806ec3',
+    dayId: days[0].id,
+    title: 'Local market visit',
+    notes: 'Browse the stalls at Khan el-Khalili.',
+    duration: 75,
+    cost: 300,
+    tags: ['Shopping', 'Sightseeing'],
+    version: 1,
+    lastModifiedAt: sampleTimestamp,
+  },
+  {
+    id: 'ec1ef836-ab92-49b8-b2bc-d037dc2225b1',
+    dayId: days[0].id,
+    title: 'Coffee break',
+    notes: 'Try Turkish coffee at a downtown cafe.',
+    duration: 30,
+    cost: 150,
+    tags: ['Food'],
+    version: 1,
+    lastModifiedAt: sampleTimestamp,
+  },
+  {
+    id: '0f754c0b-1802-47a5-b4ec-d32bacf72d26',
+    dayId: days[1].id,
+    title: 'Airport transfer',
+    notes: 'Take a taxi from Cairo Airport to the hotel.',
+    duration: 60,
+    cost: 650,
+    tags: ['Transport'],
+    version: 1,
+    lastModifiedAt: sampleTimestamp,
+  },
+  {
+    id: '5519df3f-d60f-4ecd-8509-102ce661b3ce',
+    dayId: days[1].id,
+    title: 'Hotel check-in',
+    notes: 'Check in and leave luggage at the hotel.',
+    duration: 30,
+    cost: 2400,
+    tags: ['Stay'],
+    version: 1,
+    lastModifiedAt: sampleTimestamp,
+  },
+  {
+    id: '3f4cf822-e22a-49ad-b89c-7bf8dbb923fb',
+    dayId: days[2].id,
+    title: 'Visit Pyramids',
+    notes: 'Explore the Giza Plateau and see the Sphinx.',
+    duration: 180,
+    cost: 700,
+    tags: ['Sightseeing'],
+    version: 1,
+    lastModifiedAt: sampleTimestamp,
+  },
+  {
+    id: 'ffb39a95-48af-481c-bf0d-b96979980857',
+    dayId: days[2].id,
+    title: 'Lunch',
+    notes: 'Stop for koshari after the pyramid visit.',
+    duration: 60,
+    cost: 250,
+    tags: ['Food'],
+    version: 1,
+    lastModifiedAt: sampleTimestamp,
+  },
+]
+
+export const initialState = {
+  trip: { title: 'Cairo Weekend', budget: 6000 },
+  days,
+  activities,
+}
+
+export function tripReducer(state, action) {
+  switch (action.type) {
+    case 'SET_BUDGET': {
+      const budget = action.payload
+
+      if (
+        !Number.isFinite(budget) ||
+        budget < 0 ||
+        budget === state.trip.budget
+      ) {
+        return state
+      }
+
+      return { ...state, trip: { ...state.trip, budget } }
+    }
+    default:
+      return state
+  }
+}

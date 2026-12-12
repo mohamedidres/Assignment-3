@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import PropTypes from 'prop-types'
 
 export default function Header({
@@ -5,7 +6,30 @@ export default function Header({
   budget,
   totalCost,
   scheduledCount,
+  onBudgetChange,
 }) {
+  const [budgetDraft, setBudgetDraft] = useState(null)
+  const percentUsed = Math.round((totalCost / budget) * 100)
+  let budgetUsage = '0 L.E. limit'
+  if (budget > 0) {
+    budgetUsage = Number.isFinite(percentUsed)
+      ? `${percentUsed}%`
+      : 'over budget'
+  }
+
+  function saveBudget(event) {
+    event.preventDefault()
+    const amount =
+      event.currentTarget.elements.namedItem('budget').valueAsNumber
+
+    if (!Number.isFinite(amount) || amount < 0) {
+      return
+    }
+
+    onBudgetChange(amount)
+    setBudgetDraft(null)
+  }
+
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
@@ -63,13 +87,41 @@ export default function Header({
             </div>
           </dl>
           <label className="grid w-full max-w-64 gap-1 text-slate-600 sm:w-60">
-            Budget used ({Math.round((totalCost / budget) * 100)}%)
+            Budget used ({budgetUsage})
             <progress
               className="h-2 w-full accent-teal-800"
-              max={budget}
-              value={totalCost}
+              max={budget || 1}
+              value={
+                budget === 0
+                  ? Number(totalCost > 0)
+                  : Math.min(totalCost, budget)
+              }
             />
           </label>
+          <form
+            onSubmit={saveBudget}
+            className="flex flex-wrap items-end gap-2"
+          >
+            <label className="grid gap-1 font-medium">
+              Edit budget (L.E.)
+              <input
+                type="number"
+                name="budget"
+                min="0"
+                step="any"
+                required
+                value={budgetDraft ?? budget}
+                onChange={(event) => setBudgetDraft(event.target.value)}
+                className="w-32 rounded-md border border-slate-300 bg-white px-2 py-1.5"
+              />
+            </label>
+            <button
+              type="submit"
+              className="rounded-md bg-teal-800 px-3 py-1.5 font-medium text-white"
+            >
+              Save budget
+            </button>
+          </form>
         </div>
       </div>
     </header>
@@ -81,4 +133,5 @@ Header.propTypes = {
   budget: PropTypes.number.isRequired,
   totalCost: PropTypes.number.isRequired,
   scheduledCount: PropTypes.number.isRequired,
+  onBudgetChange: PropTypes.func.isRequired,
 }
