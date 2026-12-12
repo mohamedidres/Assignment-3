@@ -15,6 +15,7 @@ export default function App() {
   const { state, dispatch } = useContext(TripContext)
   const { trip, days, activities } = state
   const [currency, setCurrency] = useState('EGP')
+  const [moveNotice, setMoveNotice] = useState(null)
   const [searchQuery, setSearchQuery] = useState(
     () => new URLSearchParams(window.location.search).get('q') ?? '',
   )
@@ -90,6 +91,24 @@ export default function App() {
     return () => window.removeEventListener('popstate', restoreFilters)
   }, [])
 
+  const confirmedMove =
+    moveNotice &&
+    activities.some(
+      (activity) =>
+        activity.id === moveNotice.activityId &&
+        activity.dayId === moveNotice.targetDayId &&
+        activity.version === moveNotice.version &&
+        activity.lastModifiedAt === moveNotice.timestamp,
+    )
+      ? moveNotice
+      : null
+
+  useEffect(() => {
+    if (confirmedMove?.restoreFocus) {
+      document.getElementById(`activity-${confirmedMove.activityId}`)?.focus()
+    }
+  }, [confirmedMove])
+
   function clearFilters() {
     setSearchQuery('')
     setSelectedTag('All')
@@ -151,6 +170,46 @@ export default function App() {
     dispatch({ type: 'DELETE_ACTIVITY', payload: { id } })
   }
 
+  function moveActivity(
+    activityId,
+    targetDayId,
+    beforeActivityId,
+    restoreFocus = false,
+  ) {
+    const sourceIndex = activities.findIndex(
+      (activity) => activity.id === activityId,
+    )
+    const activity = activities[sourceIndex]
+    const destination = activeDays.find((day) => day.id === targetDayId)
+    if (!activity || !destination) {
+      return
+    }
+
+    const timestamp = new Date().toISOString()
+    const beforeIndex = activities.findIndex(
+      (item) => item.id === beforeActivityId,
+    )
+    const direction =
+      beforeActivityId === null || beforeIndex > sourceIndex ? 'down' : 'up'
+    const message =
+      activity.dayId === targetDayId
+        ? `${activity.title} moved ${direction}.`
+        : `${activity.title} moved to ${destination.title}.`
+
+    setMoveNotice({
+      activityId,
+      targetDayId,
+      version: activity.version + 1,
+      timestamp,
+      message,
+      restoreFocus,
+    })
+    dispatch({
+      type: 'MOVE_ACTIVITY',
+      payload: { activityId, targetDayId, beforeActivityId, timestamp },
+    })
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Header
@@ -190,7 +249,15 @@ export default function App() {
           onAddActivity={addActivity}
           onUpdateActivity={updateActivity}
           onDeleteActivity={deleteActivity}
+          onMoveActivity={moveActivity}
         />
+        <p className="sr-only" aria-live="polite" aria-atomic="true">
+          {confirmedMove && (
+            <span key={`${confirmedMove.activityId}-${confirmedMove.version}`}>
+              {confirmedMove.message}
+            </span>
+          )}
+        </p>
       </main>
     </div>
   )

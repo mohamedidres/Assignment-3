@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import DayColumn from './DayColumn.jsx'
 
@@ -13,8 +13,10 @@ export default function ItineraryBoard({
   onAddActivity,
   onUpdateActivity,
   onDeleteActivity,
+  onMoveActivity,
 }) {
   const boardRef = useRef(null)
+  const [drag, setDrag] = useState(null)
   const columns = useMemo(
     () =>
       days.map((day) => ({
@@ -48,7 +50,12 @@ export default function ItineraryBoard({
         {columns.map(({ day, dayActivities }) => (
           <DayColumn
             key={day.id}
+            dayId={day.id}
             title={day.title}
+            destinations={days}
+            drag={drag}
+            onDragChange={setDrag}
+            onMoveActivity={onMoveActivity}
             currency={currency}
             isUnscheduled={day.isUnscheduled}
             onRename={(title) => onRenameDay(day.id, title)}
@@ -84,6 +91,7 @@ ItineraryBoard.propTypes = {
   onAddActivity: PropTypes.func.isRequired,
   onUpdateActivity: PropTypes.func.isRequired,
   onDeleteActivity: PropTypes.func.isRequired,
+  onMoveActivity: PropTypes.func.isRequired,
   hasFilters: PropTypes.bool.isRequired,
   visibleActivities: PropTypes.arrayOf(
     PropTypes.shape({ dayId: PropTypes.string.isRequired }),

@@ -12,7 +12,12 @@ import ConfirmDialog from './ConfirmDialog.jsx'
 import InlineEditor from './InlineEditor.jsx'
 
 export default function DayColumn({
+  dayId,
   title,
+  destinations,
+  drag,
+  onDragChange,
+  onMoveActivity,
   currency,
   activities,
   visibleActivities,
@@ -25,6 +30,10 @@ export default function DayColumn({
 }) {
   const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false)
   const [activityDialog, setActivityDialog] = useState(null)
+  const [dropTarget, setDropTarget] = useState(null)
+  const otherDays = destinations.filter((day) => day.id !== dayId)
+  const highlightedTarget =
+    dropTarget?.drag === drag ? dropTarget?.beforeActivityId : undefined
   const addActivityButtonRef = useRef(null)
   const restoreActivityFocus = useRef(false)
   const selectedActivity = activities.find(
@@ -47,6 +56,55 @@ export default function DayColumn({
       }
     }
   }, [activityDialog])
+
+  function allowDrop(event, beforeActivityId) {
+    if (!drag) {
+      return
+    }
+
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = 'move'
+    setDropTarget((target) =>
+      target?.drag === drag && target.beforeActivityId === beforeActivityId
+        ? target
+        : { drag, beforeActivityId },
+    )
+  }
+
+  function leaveDropTarget(event, beforeActivityId) {
+    if (!drag) {
+      return
+    }
+
+    event.stopPropagation()
+    if (
+      event.relatedTarget instanceof Node &&
+      event.currentTarget.contains(event.relatedTarget)
+    ) {
+      return
+    }
+
+    setDropTarget((target) =>
+      target?.beforeActivityId === beforeActivityId ? null : target,
+    )
+  }
+
+  function dropActivity(event, beforeActivityId) {
+    if (!drag) {
+      return
+    }
+
+    event.preventDefault()
+    event.stopPropagation()
+    const activityId = event.dataTransfer.getData('text/plain')
+    setDropTarget(null)
+    onDragChange(null)
+
+    if (activityId === drag.activityId) {
+      onMoveActivity(activityId, dayId, beforeActivityId)
+    }
+  }
 
   function openActivityDialog(mode, activityId) {
     setActivityDialog({ mode, activityId })
@@ -75,6 +133,9 @@ export default function DayColumn({
   return (
     <section
       aria-label={title}
+      onDragOver={(event) => allowDrop(event, null)}
+      onDragLeave={(event) => leaveDropTarget(event, null)}
+      onDrop={(event) => dropActivity(event, null)}
       className="min-w-[min(100%,18rem)] flex-1 space-y-3 rounded-md border border-slate-200 bg-slate-100 p-3"
     >
       <header className="space-y-2">
@@ -107,19 +168,78 @@ export default function DayColumn({
         )}
       </header>
 
-      {visibleActivities.map((activity) => (
-        <ActivityCard
-          key={activity.id}
-          activity={activity}
-          currency={currency}
-          onOpen={openActivityDialog}
-        />
-      ))}
+      {visibleActivities.map((activity) => {
+        const index = activities.findIndex((item) => item.id === activity.id)
+        const previousActivity = activities[index - 1]
+        const nextActivity = activities[index + 1]
+        const afterNextActivity = activities[index + 2]
+
+        return (
+          <div
+            key={activity.id}
+            onDragOver={(event) => allowDrop(event, activity.id)}
+            onDragLeave={(event) => leaveDropTarget(event, activity.id)}
+            onDrop={(event) => dropActivity(event, activity.id)}
+            className={
+              highlightedTarget === activity.id
+                ? 'relative rounded-md outline-2 outline-offset-2 outline-teal-700'
+                : ''
+            }
+          >
+            {highlightedTarget === activity.id && (
+              <p className="pointer-events-none absolute inset-x-0 top-0 z-10 truncate rounded-t-md bg-teal-800 px-2 py-1 text-xs font-medium text-white">
+                Drop before {activity.title}
+              </p>
+            )}
+            <ActivityCard
+              activity={activity}
+              currency={currency}
+              destinations={otherDays}
+              isDragging={drag?.activityId === activity.id}
+              onDragChange={onDragChange}
+              onMoveToDay={(targetDayId) =>
+                onMoveActivity(activity.id, targetDayId, null, true)
+              }
+              onMoveUp={
+                previousActivity
+                  ? () =>
+                      onMoveActivity(
+                        activity.id,
+                        dayId,
+                        previousActivity.id,
+                        true,
+                      )
+                  : undefined
+              }
+              onMoveDown={
+                nextActivity
+                  ? () =>
+                      onMoveActivity(
+                        activity.id,
+                        dayId,
+                        afterNextActivity?.id ?? null,
+                        true,
+                      )
+                  : undefined
+              }
+              onOpen={openActivityDialog}
+            />
+          </div>
+        )
+      })}
       {visibleActivities.length === 0 && (
         <p className="rounded-md border border-dashed border-slate-300 p-3 text-sm text-slate-600">
           {activities.length === 0
             ? 'No activities yet. Add an activity to get started.'
             : 'No activities match your filters.'}
+        </p>
+      )}
+
+      {drag && (
+        <p
+          className={`rounded-md border border-dashed p-2 text-sm ${highlightedTarget === null ? 'border-teal-700 bg-teal-50 font-medium text-teal-900' : 'border-slate-400 text-slate-600'}`}
+        >
+          Drop to add at end
         </p>
       )}
 
@@ -174,7 +294,14 @@ export default function DayColumn({
 }
 
 DayColumn.propTypes = {
+  dayId: PropTypes.string.isRequired,
   title: PropTypes.string.isRequired,
+  destinations: PropTypes.arrayOf(
+    PropTypes.shape({ id: PropTypes.string.isRequired }),
+  ).isRequired,
+  drag: PropTypes.shape({ activityId: PropTypes.string.isRequired }),
+  onDragChange: PropTypes.func.isRequired,
+  onMoveActivity: PropTypes.func.isRequired,
   currency: PropTypes.oneOf(['EGP', 'USD', 'EUR']).isRequired,
   isUnscheduled: PropTypes.bool.isRequired,
   onRename: PropTypes.func.isRequired,

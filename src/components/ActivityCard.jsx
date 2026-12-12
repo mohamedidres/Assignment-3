@@ -1,20 +1,47 @@
+import { useState } from 'react'
 import PropTypes from 'prop-types'
 import { formatMoney } from '../utils/helpers.js'
 
-export default function ActivityCard({ activity, currency, onOpen }) {
+export default function ActivityCard({
+  activity,
+  currency,
+  destinations,
+  isDragging,
+  onDragChange,
+  onMoveToDay,
+  onMoveUp,
+  onMoveDown,
+  onOpen,
+}) {
   const { id, title, notes, duration, cost, tags } = activity
+  const [destinationId, setDestinationId] = useState('')
+  const hasDestination = destinations.some((day) => day.id === destinationId)
 
   function openDialog(event, mode) {
     event.currentTarget.focus()
     onOpen(mode, id)
   }
 
+  function startDrag(event) {
+    event.dataTransfer.setData('text/plain', id)
+    event.dataTransfer.effectAllowed = 'move'
+    onDragChange({ activityId: id })
+  }
+
   return (
-    <article className="space-y-2 rounded-md border border-slate-200 bg-white p-3 text-sm">
+    <article
+      id={`activity-${id}`}
+      aria-label={title}
+      tabIndex={-1}
+      className={`space-y-2 rounded-md border border-slate-200 bg-white p-3 text-sm focus-visible:outline-2 focus-visible:outline-teal-800 ${isDragging ? 'opacity-60' : ''}`}
+    >
       <div className="flex items-start gap-2">
         <span
           aria-hidden="true"
-          className="mt-0.5 shrink-0 text-base leading-none text-slate-500"
+          draggable
+          onDragStart={startDrag}
+          onDragEnd={() => onDragChange(null)}
+          className="mt-0.5 shrink-0 cursor-grab text-base leading-none text-slate-500"
         >
           ⠿
         </span>
@@ -65,6 +92,57 @@ export default function ActivityCard({ activity, currency, onOpen }) {
           Delete
         </button>
       </div>
+      <div className="space-y-2 border-t border-slate-100 pt-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onMoveUp}
+            disabled={!onMoveUp}
+            aria-label={`Move ${title} up`}
+            className="rounded-md border border-slate-300 px-2 py-1 text-teal-800 disabled:text-slate-500"
+          >
+            Move up
+          </button>
+          <button
+            type="button"
+            onClick={onMoveDown}
+            disabled={!onMoveDown}
+            aria-label={`Move ${title} down`}
+            className="rounded-md border border-slate-300 px-2 py-1 text-teal-800 disabled:text-slate-500"
+          >
+            Move down
+          </button>
+        </div>
+        {destinations.length > 0 && (
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="grid min-w-0 flex-1 gap-1 text-xs font-medium">
+              Move to day
+              <select
+                aria-label={`Move ${title} to day`}
+                value={hasDestination ? destinationId : ''}
+                onChange={(event) => setDestinationId(event.target.value)}
+                className="w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+              >
+                <option value="">Choose a day</option>
+                {destinations.map((day) => (
+                  <option key={day.id} value={day.id}>
+                    {day.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              disabled={!hasDestination}
+              onClick={() => onMoveToDay(destinationId)}
+              aria-label={`Move ${title} to selected day`}
+              className="rounded-md border border-slate-300 px-2 py-1 text-teal-800 disabled:text-slate-500"
+            >
+              Move
+            </button>
+          </div>
+        )}
+      </div>
     </article>
   )
 }
@@ -79,5 +157,16 @@ ActivityCard.propTypes = {
     tags: PropTypes.arrayOf(PropTypes.string).isRequired,
   }).isRequired,
   currency: PropTypes.oneOf(['EGP', 'USD', 'EUR']).isRequired,
+  destinations: PropTypes.arrayOf(
+    PropTypes.shape({
+      id: PropTypes.string.isRequired,
+      title: PropTypes.string.isRequired,
+    }),
+  ).isRequired,
+  isDragging: PropTypes.bool.isRequired,
+  onDragChange: PropTypes.func.isRequired,
+  onMoveToDay: PropTypes.func.isRequired,
+  onMoveUp: PropTypes.func,
+  onMoveDown: PropTypes.func,
   onOpen: PropTypes.func.isRequired,
 }

@@ -225,6 +225,74 @@ export function tripReducer(state, action) {
         : { ...state, activities }
     }
 
+    case 'MOVE_ACTIVITY': {
+      const { activityId, targetDayId, beforeActivityId, timestamp } =
+        action.payload
+      const sourceIndex = state.activities.findIndex(
+        (activity) => activity.id === activityId,
+      )
+      const activity = state.activities[sourceIndex]
+      const destination = state.days.find((day) => day.id === targetDayId)
+
+      if (
+        !activity ||
+        !destination ||
+        destination.archived ||
+        beforeActivityId === activityId
+      ) {
+        return state
+      }
+
+      if (
+        beforeActivityId !== null &&
+        !state.activities.some(
+          (item) => item.id === beforeActivityId && item.dayId === targetDayId,
+        )
+      ) {
+        return state
+      }
+
+      if (activity.dayId === targetDayId) {
+        const nextActivity = state.activities
+          .slice(sourceIndex + 1)
+          .find((item) => item.dayId === targetDayId)
+        if ((nextActivity?.id ?? null) === beforeActivityId) {
+          return state
+        }
+      }
+
+      const reordered = state.activities.filter(
+        (item) => item.id !== activityId,
+      )
+      let insertAt
+      if (beforeActivityId === null) {
+        const lastInDay = reordered.findLastIndex(
+          (item) => item.dayId === targetDayId,
+        )
+        insertAt = lastInDay === -1 ? reordered.length : lastInDay + 1
+      } else {
+        insertAt = reordered.findIndex((item) => item.id === beforeActivityId)
+      }
+
+      // Only the new array is changed in place.
+      reordered.splice(insertAt, 0, {
+        ...activity,
+        dayId: targetDayId,
+        version: activity.version + 1,
+        lastModifiedAt: timestamp,
+      })
+
+      return {
+        ...state,
+        activities: reordered,
+        days: state.days.map((day) =>
+          day.id === activity.dayId || day.id === targetDayId
+            ? { ...day, version: day.version + 1, lastModifiedAt: timestamp }
+            : day,
+        ),
+      }
+    }
+
     default:
       return state
   }
