@@ -56,6 +56,30 @@ export default function App() {
     })
   }
 
+  function addActivity(dayId, fields) {
+    dispatch({
+      type: 'ADD_ACTIVITY',
+      payload: {
+        ...fields,
+        id: crypto.randomUUID(),
+        dayId,
+        version: 1,
+        lastModifiedAt: new Date().toISOString(),
+      },
+    })
+  }
+
+  function updateActivity(id, fields) {
+    dispatch({
+      type: 'UPDATE_ACTIVITY',
+      payload: { ...fields, id, lastModifiedAt: new Date().toISOString() },
+    })
+  }
+
+  function deleteActivity(id) {
+    dispatch({ type: 'DELETE_ACTIVITY', payload: { id } })
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Header
@@ -72,6 +96,9 @@ export default function App() {
           activities={activeActivities}
           onRenameDay={renameDay}
           onArchiveDay={archiveDay}
+          onAddActivity={addActivity}
+          onUpdateActivity={updateActivity}
+          onDeleteActivity={deleteActivity}
         />
       </main>
     </div>

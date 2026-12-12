@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import ActivityCard from './ActivityCard.jsx'
+import ActivityDetailModal from './ActivityDetailModal.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import InlineEditor from './InlineEditor.jsx'
 
@@ -10,13 +11,45 @@ export default function DayColumn({
   isUnscheduled,
   onRename,
   onArchive,
+  onAddActivity,
+  onUpdateActivity,
+  onDeleteActivity,
 }) {
   const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false)
+  const [activityDialog, setActivityDialog] = useState(null)
+  const addActivityButtonRef = useRef(null)
+  const selectedActivity = activities.find(
+    (activity) => activity.id === activityDialog?.activityId,
+  )
+
   const totalDuration = activities.reduce(
     (sum, activity) => sum + activity.duration,
     0,
   )
   const totalCost = activities.reduce((sum, activity) => sum + activity.cost, 0)
+
+  function openActivityDialog(mode, activityId) {
+    setActivityDialog({ mode, activityId })
+  }
+
+  function closeActivityDialog() {
+    setActivityDialog(null)
+  }
+
+  function saveActivity(fields) {
+    if (activityDialog.mode === 'add') {
+      onAddActivity(fields)
+    } else {
+      onUpdateActivity(activityDialog.activityId, fields)
+    }
+    closeActivityDialog()
+  }
+
+  function deleteSelectedActivity() {
+    addActivityButtonRef.current.focus()
+    onDeleteActivity(activityDialog.activityId)
+    closeActivityDialog()
+  }
 
   return (
     <section
@@ -45,7 +78,11 @@ export default function DayColumn({
       </header>
 
       {activities.map((activity) => (
-        <ActivityCard key={activity.id} activity={activity} />
+        <ActivityCard
+          key={activity.id}
+          activity={activity}
+          onOpen={openActivityDialog}
+        />
       ))}
       {activities.length === 0 && (
         <p className="rounded-md border border-dashed border-slate-300 p-3 text-sm text-slate-600">
@@ -55,12 +92,37 @@ export default function DayColumn({
 
       <button
         type="button"
-        disabled
+        ref={addActivityButtonRef}
+        onClick={(event) => {
+          event.currentTarget.focus()
+          openActivityDialog('add')
+        }}
         aria-label={`Add Activity to ${title}`}
         className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-teal-800"
       >
         Add Activity
       </button>
+      {activityDialog?.mode === 'delete' && selectedActivity && (
+        <ConfirmDialog
+          title="Delete activity?"
+          message={`"${selectedActivity.title}" will be permanently deleted from this trip.`}
+          confirmLabel="Delete activity"
+          onConfirm={deleteSelectedActivity}
+          onCancel={closeActivityDialog}
+        />
+      )}
+      {activityDialog &&
+        activityDialog.mode !== 'delete' &&
+        (activityDialog.mode === 'add' || selectedActivity) && (
+          <ActivityDetailModal
+            key={`${activityDialog.mode}-${activityDialog.activityId ?? 'new'}`}
+            mode={activityDialog.mode}
+            activity={selectedActivity}
+            dayTitle={title}
+            onSave={saveActivity}
+            onClose={closeActivityDialog}
+          />
+        )}
       {isArchiveDialogOpen && (
         <ConfirmDialog
           title="Archive day?"
@@ -82,6 +144,9 @@ DayColumn.propTypes = {
   isUnscheduled: PropTypes.bool.isRequired,
   onRename: PropTypes.func.isRequired,
   onArchive: PropTypes.func.isRequired,
+  onAddActivity: PropTypes.func.isRequired,
+  onUpdateActivity: PropTypes.func.isRequired,
+  onDeleteActivity: PropTypes.func.isRequired,
   activities: PropTypes.arrayOf(
     PropTypes.shape({
       id: PropTypes.string.isRequired,

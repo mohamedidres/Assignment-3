@@ -35,7 +35,7 @@ const activities = [
     notes: 'Browse the stalls at Khan el-Khalili.',
     duration: 75,
     cost: 300,
-    tags: ['Shopping', 'Sightseeing'],
+    tags: ['Sightseeing'],
     version: 1,
     lastModifiedAt: sampleTimestamp,
   },
@@ -57,7 +57,7 @@ const activities = [
     notes: 'Take a taxi from Cairo Airport to the hotel.',
     duration: 60,
     cost: 650,
-    tags: ['Transport'],
+    tags: ['Transit'],
     version: 1,
     lastModifiedAt: sampleTimestamp,
   },
@@ -68,7 +68,7 @@ const activities = [
     notes: 'Check in and leave luggage at the hotel.',
     duration: 30,
     cost: 2400,
-    tags: ['Stay'],
+    tags: ['Hotel'],
     version: 1,
     lastModifiedAt: sampleTimestamp,
   },
@@ -158,6 +158,71 @@ export function tripReducer(state, action) {
         ...state,
         days: state.days.map((day) => (day.id === id ? updatedDay : day)),
       }
+    }
+
+    case 'ADD_ACTIVITY': {
+      const activity = action.payload
+      const day = state.days.find((day) => day.id === activity.dayId)
+
+      if (
+        !day ||
+        day.archived ||
+        state.activities.some((item) => item.id === activity.id)
+      ) {
+        return state
+      }
+
+      return { ...state, activities: [...state.activities, activity] }
+    }
+
+    case 'UPDATE_ACTIVITY': {
+      const { id, title, notes, duration, cost, tags, lastModifiedAt } =
+        action.payload
+      const activity = state.activities.find((activity) => activity.id === id)
+
+      if (!activity) {
+        return state
+      }
+
+      const sameTags =
+        tags.length === activity.tags.length &&
+        tags.every((tag) => activity.tags.includes(tag))
+      if (
+        title === activity.title &&
+        notes === activity.notes &&
+        duration === activity.duration &&
+        cost === activity.cost &&
+        sameTags
+      ) {
+        return state
+      }
+
+      const updatedActivity = {
+        ...activity,
+        title,
+        notes,
+        duration,
+        cost,
+        tags,
+        version: activity.version + 1,
+        lastModifiedAt,
+      }
+      return {
+        ...state,
+        activities: state.activities.map((activity) =>
+          activity.id === id ? updatedActivity : activity,
+        ),
+      }
+    }
+
+    case 'DELETE_ACTIVITY': {
+      const { id } = action.payload
+      const activities = state.activities.filter(
+        (activity) => activity.id !== id,
+      )
+      return activities.length === state.activities.length
+        ? state
+        : { ...state, activities }
     }
 
     default:

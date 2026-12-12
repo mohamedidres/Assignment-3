@@ -7,6 +7,9 @@ export default function ItineraryBoard({
   activities,
   onRenameDay,
   onArchiveDay,
+  onAddActivity,
+  onUpdateActivity,
+  onDeleteActivity,
 }) {
   const boardRef = useRef(null)
 
@@ -32,6 +35,9 @@ export default function ItineraryBoard({
             boardRef.current.focus({ preventScroll: true })
             onArchiveDay(day.id)
           }}
+          onAddActivity={(fields) => onAddActivity(day.id, fields)}
+          onUpdateActivity={onUpdateActivity}
+          onDeleteActivity={onDeleteActivity}
           activities={activities.filter(
             (activity) => activity.dayId === day.id,
           )}
@@ -51,6 +57,9 @@ ItineraryBoard.propTypes = {
   ).isRequired,
   onRenameDay: PropTypes.func.isRequired,
   onArchiveDay: PropTypes.func.isRequired,
+  onAddActivity: PropTypes.func.isRequired,
+  onUpdateActivity: PropTypes.func.isRequired,
+  onDeleteActivity: PropTypes.func.isRequired,
   activities: PropTypes.arrayOf(
     PropTypes.shape({ dayId: PropTypes.string.isRequired }),
   ).isRequired,
