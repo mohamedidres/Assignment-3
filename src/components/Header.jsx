@@ -4,6 +4,7 @@ import { formatMoney } from '../utils/helpers.js'
 
 export default function Header({
   tripName,
+  isOnline,
   budget,
   totalCost,
   scheduledCount,
@@ -47,7 +48,9 @@ export default function Header({
           </div>
 
           <div className="flex flex-wrap items-end gap-3 text-sm">
-            <p className="pb-2 text-slate-600">Online (placeholder)</p>
+            <p role="status" className="pb-2 text-slate-600">
+              {isOnline ? 'Online' : 'Offline'}
+            </p>
             <label className="grid gap-1 font-medium">
               Theme
               <select
@@ -154,6 +157,7 @@ export default function Header({
 
 Header.propTypes = {
   tripName: PropTypes.string.isRequired,
+  isOnline: PropTypes.bool.isRequired,
   budget: PropTypes.number.isRequired,
   totalCost: PropTypes.number.isRequired,
   scheduledCount: PropTypes.number.isRequired,

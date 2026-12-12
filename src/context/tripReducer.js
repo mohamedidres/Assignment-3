@@ -298,9 +298,24 @@ export function tripReducer(state, action) {
   }
 }
 
+const historyLimit = 20
+
 export const initialHistory = { past: [], present: initialState, future: [] }
 
 export function tripHistoryReducer(history, action) {
+  if (action.type === 'HYDRATE') {
+    if (history !== null) {
+      return history
+    }
+
+    const { past, present, future } = action.payload
+    return {
+      past: past.slice(-historyLimit),
+      present,
+      future: future.slice(-historyLimit),
+    }
+  }
+
   const { past, present, future } = history
 
   switch (action.type) {
@@ -321,7 +336,7 @@ export function tripHistoryReducer(history, action) {
       }
 
       return {
-        past: [...past, present],
+        past: [...past, present].slice(-historyLimit),
         present: future.at(-1),
         future: future.slice(0, -1),
       }
@@ -332,7 +347,11 @@ export function tripHistoryReducer(history, action) {
         return history
       }
 
-      return { past: [...past, present], present: updatedTrip, future: [] }
+      return {
+        past: [...past, present].slice(-historyLimit),
+        present: updatedTrip,
+        future: [],
+      }
     }
   }
 }

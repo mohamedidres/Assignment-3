@@ -13,7 +13,8 @@ function readSelectedTag(params) {
 }
 
 export default function App() {
-  const { state, dispatch, canUndo, canRedo } = useContext(TripContext)
+  const { state, dispatch, canUndo, canRedo, isOnline } =
+    useContext(TripContext)
   const { trip, days, activities } = state
   const [currency, setCurrency] = useState('EGP')
   const [moveNotice, setMoveNotice] = useState(null)
@@ -280,6 +281,7 @@ export default function App() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Header
         tripName={trip.title}
+        isOnline={isOnline}
         budget={trip.budget}
         onBudgetChange={updateBudget}
         totalCost={totalCost}
