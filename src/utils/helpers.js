@@ -35,3 +35,17 @@ export function formatMoney(amount, currency) {
   const label = currency === 'EGP' ? 'L.E.' : currency
   return `${moneyFormatter.format(convertedAmount)} ${label}`
 }
+
+export function filterActivities(activities, searchQuery, selectedTag) {
+  const query = searchQuery.trim().toLowerCase()
+
+  return activities.filter((activity) => {
+    const matchesSearch =
+      activity.title.toLowerCase().includes(query) ||
+      activity.notes.toLowerCase().includes(query)
+    const matchesTag =
+      selectedTag === 'All' || activity.tags.includes(selectedTag)
+
+    return matchesSearch && matchesTag
+  })
+}

@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import { formatMoney } from '../utils/helpers.js'
-import { validateDayTitle } from '../utils/validators.js'
+import { activityCategories, validateDayTitle } from '../utils/validators.js'
 
 export default function Toolbar({
-  categories,
+  searchQuery,
+  selectedTag,
+  onSearchChange,
+  onTagChange,
+  onClearFilters,
+  matchingCount,
   onAddDay,
   budget,
   totalCost,
@@ -58,28 +63,39 @@ export default function Toolbar({
       aria-label="Itinerary controls"
       className="flex flex-wrap items-end justify-between gap-4 rounded-md border border-slate-200 bg-white p-3 text-sm"
     >
-      <div className="flex min-w-0 flex-wrap gap-3">
+      <div className="flex min-w-0 flex-wrap items-end gap-3">
         <label className="grid min-w-0 gap-1 font-medium">
           Search activities
           <input
             type="search"
-            disabled
+            name="q"
+            value={searchQuery}
+            onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Activity title or notes"
-            className="w-full rounded-md border border-slate-300 bg-slate-100 px-3 py-2 text-slate-600 placeholder:text-slate-600 sm:w-60"
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-600 sm:w-60"
           />
         </label>
         <label className="grid gap-1 font-medium">
-          Category
+          Activity category
           <select
-            disabled
-            className="rounded-md border border-slate-300 bg-slate-100 px-3 py-2 text-slate-600"
+            name="tag"
+            value={selectedTag}
+            onChange={(event) => onTagChange(event.target.value)}
+            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900"
           >
-            <option>All categories</option>
-            {categories.map((category) => (
+            <option value="All">All categories</option>
+            {activityCategories.map((category) => (
               <option key={category}>{category}</option>
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          onClick={onClearFilters}
+          className={secondaryButtonClass}
+        >
+          Clear Filters
+        </button>
       </div>
       <div className="flex flex-wrap gap-2">
         <button
@@ -148,13 +164,23 @@ export default function Toolbar({
         {formatMoney(budget, currency)}
         <span aria-hidden="true"> · </span>
         <span>Scheduled activities: {scheduledCount}</span>
+        <span aria-hidden="true"> · </span>
+        <span aria-live="polite" aria-atomic="true">
+          {matchingCount} matching{' '}
+          {matchingCount === 1 ? 'activity' : 'activities'}
+        </span>
       </p>
     </section>
   )
 }
 
 Toolbar.propTypes = {
-  categories: PropTypes.arrayOf(PropTypes.string).isRequired,
+  searchQuery: PropTypes.string.isRequired,
+  selectedTag: PropTypes.oneOf(['All', ...activityCategories]).isRequired,
+  onSearchChange: PropTypes.func.isRequired,
+  onTagChange: PropTypes.func.isRequired,
+  onClearFilters: PropTypes.func.isRequired,
+  matchingCount: PropTypes.number.isRequired,
   onAddDay: PropTypes.func.isRequired,
   budget: PropTypes.number.isRequired,
   totalCost: PropTypes.number.isRequired,

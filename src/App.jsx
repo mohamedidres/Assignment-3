@@ -1,14 +1,26 @@
-import { useContext, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import Header from './components/Header.jsx'
 import ItineraryBoard from './components/ItineraryBoard.jsx'
 import Toolbar from './components/Toolbar.jsx'
 import { TripContext } from './context/TripProvider.jsx'
-import { totalActivityCost } from './utils/helpers.js'
+import { filterActivities, totalActivityCost } from './utils/helpers.js'
+import { activityCategories } from './utils/validators.js'
+
+function readSelectedTag(params) {
+  const tag = params.get('tag')
+  return activityCategories.includes(tag) ? tag : 'All'
+}
 
 export default function App() {
   const { state, dispatch } = useContext(TripContext)
   const { trip, days, activities } = state
   const [currency, setCurrency] = useState('EGP')
+  const [searchQuery, setSearchQuery] = useState(
+    () => new URLSearchParams(window.location.search).get('q') ?? '',
+  )
+  const [selectedTag, setSelectedTag] = useState(() =>
+    readSelectedTag(new URLSearchParams(window.location.search)),
+  )
   const activeDays = useMemo(() => days.filter((day) => !day.archived), [days])
   const activeActivities = useMemo(() => {
     const activeDayIds = new Set(activeDays.map((day) => day.id))
@@ -40,13 +52,48 @@ export default function App() {
     }
   }, [activeActivities, activeDays, trip.budget])
 
-  const categories = useMemo(
-    () =>
-      [
-        ...new Set(activeActivities.flatMap((activity) => activity.tags)),
-      ].sort(),
-    [activeActivities],
+  const visibleActivities = useMemo(
+    () => filterActivities(activeActivities, searchQuery, selectedTag),
+    [activeActivities, searchQuery, selectedTag],
   )
+  const hasFilters = Boolean(searchQuery.trim()) || selectedTag !== 'All'
+
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const originalParams = url.searchParams.toString()
+
+    if (searchQuery.trim()) {
+      url.searchParams.set('q', searchQuery)
+    } else {
+      url.searchParams.delete('q')
+    }
+
+    if (selectedTag === 'All') {
+      url.searchParams.delete('tag')
+    } else {
+      url.searchParams.set('tag', selectedTag)
+    }
+
+    if (url.searchParams.toString() !== originalParams) {
+      window.history.replaceState(window.history.state, '', url)
+    }
+  }, [searchQuery, selectedTag])
+
+  useEffect(() => {
+    function restoreFilters() {
+      const params = new URLSearchParams(window.location.search)
+      setSearchQuery(params.get('q') ?? '')
+      setSelectedTag(readSelectedTag(params))
+    }
+
+    window.addEventListener('popstate', restoreFilters)
+    return () => window.removeEventListener('popstate', restoreFilters)
+  }, [])
+
+  function clearFilters() {
+    setSearchQuery('')
+    setSelectedTag('All')
+  }
 
   function updateBudget(budget) {
     dispatch({ type: 'SET_BUDGET', payload: budget })
@@ -120,7 +167,12 @@ export default function App() {
       />
       <main className="mx-auto min-w-0 max-w-7xl space-y-4 px-4 py-6 sm:px-6">
         <Toolbar
-          categories={categories}
+          searchQuery={searchQuery}
+          selectedTag={selectedTag}
+          onSearchChange={setSearchQuery}
+          onTagChange={setSelectedTag}
+          onClearFilters={clearFilters}
+          matchingCount={visibleActivities.length}
           onAddDay={addDay}
           budget={trip.budget}
           totalCost={totalCost}
@@ -131,6 +183,8 @@ export default function App() {
           days={activeDays}
           currency={currency}
           activities={activeActivities}
+          visibleActivities={visibleActivities}
+          hasFilters={hasFilters}
           onRenameDay={renameDay}
           onArchiveDay={archiveDay}
           onAddActivity={addActivity}

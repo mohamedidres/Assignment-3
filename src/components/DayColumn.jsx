@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import {
   formatDuration,
@@ -15,6 +15,7 @@ export default function DayColumn({
   title,
   currency,
   activities,
+  visibleActivities,
   isUnscheduled,
   onRename,
   onArchive,
@@ -25,6 +26,7 @@ export default function DayColumn({
   const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false)
   const [activityDialog, setActivityDialog] = useState(null)
   const addActivityButtonRef = useRef(null)
+  const restoreActivityFocus = useRef(false)
   const selectedActivity = activities.find(
     (activity) => activity.id === activityDialog?.activityId,
   )
@@ -37,11 +39,21 @@ export default function DayColumn({
     [activities],
   )
 
+  useEffect(() => {
+    if (!activityDialog && restoreActivityFocus.current) {
+      restoreActivityFocus.current = false
+      if (document.activeElement === document.body) {
+        addActivityButtonRef.current.focus()
+      }
+    }
+  }, [activityDialog])
+
   function openActivityDialog(mode, activityId) {
     setActivityDialog({ mode, activityId })
   }
 
   function closeActivityDialog() {
+    restoreActivityFocus.current = true
     setActivityDialog(null)
   }
 
@@ -95,7 +107,7 @@ export default function DayColumn({
         )}
       </header>
 
-      {activities.map((activity) => (
+      {visibleActivities.map((activity) => (
         <ActivityCard
           key={activity.id}
           activity={activity}
@@ -103,9 +115,11 @@ export default function DayColumn({
           onOpen={openActivityDialog}
         />
       ))}
-      {activities.length === 0 && (
+      {visibleActivities.length === 0 && (
         <p className="rounded-md border border-dashed border-slate-300 p-3 text-sm text-slate-600">
-          No activities yet.
+          {activities.length === 0
+            ? 'No activities yet. Add an activity to get started.'
+            : 'No activities match your filters.'}
         </p>
       )}
 
@@ -168,6 +182,9 @@ DayColumn.propTypes = {
   onAddActivity: PropTypes.func.isRequired,
   onUpdateActivity: PropTypes.func.isRequired,
   onDeleteActivity: PropTypes.func.isRequired,
+  visibleActivities: PropTypes.arrayOf(
+    PropTypes.shape({ id: PropTypes.string.isRequired }),
+  ).isRequired,
   activities: PropTypes.arrayOf(
     PropTypes.shape({
       id: PropTypes.string.isRequired,
