@@ -1,7 +1,17 @@
+import { useState } from 'react'
 import PropTypes from 'prop-types'
 import ActivityCard from './ActivityCard.jsx'
+import ConfirmDialog from './ConfirmDialog.jsx'
+import InlineEditor from './InlineEditor.jsx'
 
-export default function DayColumn({ title, activities }) {
+export default function DayColumn({
+  title,
+  activities,
+  isUnscheduled,
+  onRename,
+  onArchive,
+}) {
+  const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false)
   const totalDuration = activities.reduce(
     (sum, activity) => sum + activity.duration,
     0,
@@ -14,19 +24,24 @@ export default function DayColumn({ title, activities }) {
       className="min-w-[min(100%,18rem)] flex-1 space-y-3 rounded-md border border-slate-200 bg-slate-100 p-3"
     >
       <header className="space-y-2">
-        <h2 className="font-semibold">{title}</h2>
+        <InlineEditor title={title} onSave={onRename} />
         <p className="text-sm text-slate-600">
           {totalDuration} min <span aria-hidden="true">·</span>{' '}
           {totalCost.toLocaleString('en-EG')} L.E.
         </p>
-        <div className="flex flex-wrap gap-3 text-sm text-slate-600">
-          <button type="button" disabled aria-label={`Edit title for ${title}`}>
-            Edit title
-          </button>
-          <button type="button" disabled aria-label={`Archive ${title}`}>
+        {!isUnscheduled && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.currentTarget.focus()
+              setIsArchiveDialogOpen(true)
+            }}
+            aria-label={`Archive ${title}`}
+            className="rounded-sm text-sm font-medium text-teal-800 hover:underline"
+          >
             Archive
           </button>
-        </div>
+        )}
       </header>
 
       {activities.map((activity) => (
@@ -46,12 +61,27 @@ export default function DayColumn({ title, activities }) {
       >
         Add Activity
       </button>
+      {isArchiveDialogOpen && (
+        <ConfirmDialog
+          title="Archive day?"
+          message={`"${title}" and its activities will be hidden from the active itinerary. They will remain in the trip data.`}
+          confirmLabel="Archive day"
+          onConfirm={() => {
+            setIsArchiveDialogOpen(false)
+            onArchive()
+          }}
+          onCancel={() => setIsArchiveDialogOpen(false)}
+        />
+      )}
     </section>
   )
 }
 
 DayColumn.propTypes = {
   title: PropTypes.string.isRequired,
+  isUnscheduled: PropTypes.bool.isRequired,
+  onRename: PropTypes.func.isRequired,
+  onArchive: PropTypes.func.isRequired,
   activities: PropTypes.arrayOf(
     PropTypes.shape({
       id: PropTypes.string.isRequired,

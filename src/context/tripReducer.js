@@ -117,6 +117,49 @@ export function tripReducer(state, action) {
 
       return { ...state, trip: { ...state.trip, budget } }
     }
+    case 'ADD_DAY':
+      return { ...state, days: [...state.days, action.payload] }
+
+    case 'RENAME_DAY': {
+      const { id, title, lastModifiedAt } = action.payload
+      const day = state.days.find((day) => day.id === id)
+
+      if (!day || day.title === title) {
+        return state
+      }
+
+      const updatedDay = {
+        ...day,
+        title,
+        version: day.version + 1,
+        lastModifiedAt,
+      }
+      return {
+        ...state,
+        days: state.days.map((day) => (day.id === id ? updatedDay : day)),
+      }
+    }
+
+    case 'ARCHIVE_DAY': {
+      const { id, lastModifiedAt } = action.payload
+      const day = state.days.find((day) => day.id === id)
+
+      if (!day || day.archived || day.isUnscheduled) {
+        return state
+      }
+
+      const updatedDay = {
+        ...day,
+        archived: true,
+        version: day.version + 1,
+        lastModifiedAt,
+      }
+      return {
+        ...state,
+        days: state.days.map((day) => (day.id === id ? updatedDay : day)),
+      }
+    }
+
     default:
       return state
   }

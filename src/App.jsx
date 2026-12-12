@@ -7,17 +7,53 @@ import { TripContext } from './context/TripProvider.jsx'
 export default function App() {
   const { state, dispatch } = useContext(TripContext)
   const { trip, days, activities } = state
-  const totalCost = activities.reduce((sum, activity) => sum + activity.cost, 0)
-  const unscheduledDay = days.find((day) => day.isUnscheduled)
-  const scheduledCount = activities.filter(
+  const activeDays = days.filter((day) => !day.archived)
+  const activeDayIds = new Set(activeDays.map((day) => day.id))
+  const activeActivities = activities.filter((activity) =>
+    activeDayIds.has(activity.dayId),
+  )
+  const totalCost = activeActivities.reduce(
+    (sum, activity) => sum + activity.cost,
+    0,
+  )
+  const unscheduledDay = activeDays.find((day) => day.isUnscheduled)
+  const scheduledCount = activeActivities.filter(
     (activity) => activity.dayId !== unscheduledDay?.id,
   ).length
   const categories = [
-    ...new Set(activities.flatMap((activity) => activity.tags)),
+    ...new Set(activeActivities.flatMap((activity) => activity.tags)),
   ].sort()
 
   function updateBudget(budget) {
     dispatch({ type: 'SET_BUDGET', payload: budget })
+  }
+
+  function addDay(title) {
+    dispatch({
+      type: 'ADD_DAY',
+      payload: {
+        id: crypto.randomUUID(),
+        title,
+        archived: false,
+        isUnscheduled: false,
+        version: 1,
+        lastModifiedAt: new Date().toISOString(),
+      },
+    })
+  }
+
+  function renameDay(id, title) {
+    dispatch({
+      type: 'RENAME_DAY',
+      payload: { id, title, lastModifiedAt: new Date().toISOString() },
+    })
+  }
+
+  function archiveDay(id) {
+    dispatch({
+      type: 'ARCHIVE_DAY',
+      payload: { id, lastModifiedAt: new Date().toISOString() },
+    })
   }
 
   return (
@@ -30,8 +66,13 @@ export default function App() {
         scheduledCount={scheduledCount}
       />
       <main className="mx-auto min-w-0 max-w-7xl space-y-4 px-4 py-6 sm:px-6">
-        <Toolbar categories={categories} />
-        <ItineraryBoard days={days} activities={activities} />
+        <Toolbar categories={categories} onAddDay={addDay} />
+        <ItineraryBoard
+          days={activeDays}
+          activities={activeActivities}
+          onRenameDay={renameDay}
+          onArchiveDay={archiveDay}
+        />
       </main>
     </div>
   )
