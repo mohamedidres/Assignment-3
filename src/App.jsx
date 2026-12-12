@@ -13,7 +13,7 @@ function readSelectedTag(params) {
 }
 
 export default function App() {
-  const { state, dispatch, canUndo, canRedo, isOnline } =
+  const { state, dispatch, canUndo, canRedo, isOnline, syncControls } =
     useContext(TripContext)
   const { trip, days, activities } = state
   const [currency, setCurrency] = useState('EGP')
@@ -294,6 +294,7 @@ export default function App() {
       />
       <main className="mx-auto min-w-0 max-w-7xl space-y-4 px-4 py-6 sm:px-6">
         <Toolbar
+          syncControls={syncControls}
           searchQuery={searchQuery}
           selectedTag={selectedTag}
           onSearchChange={setSearchQuery}

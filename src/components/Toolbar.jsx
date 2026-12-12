@@ -4,6 +4,7 @@ import { formatMoney } from '../utils/helpers.js'
 import { activityCategories, validateDayTitle } from '../utils/validators.js'
 
 export default function Toolbar({
+  syncControls,
   searchQuery,
   selectedTag,
   onSearchChange,
@@ -206,11 +207,47 @@ export default function Toolbar({
           {matchingCount === 1 ? 'activity' : 'activities'}
         </span>
       </p>
+      <fieldset className="flex w-full flex-wrap items-end gap-x-4 gap-y-2 border-t border-slate-200 pt-3 text-slate-700">
+        <legend className="pr-2 text-xs font-semibold text-slate-600">
+          Mock server
+        </legend>
+        <label className="grid gap-1 font-medium">
+          Response mode
+          <select
+            value={syncControls.mode}
+            onChange={(event) => syncControls.onModeChange(event.target.value)}
+            className="rounded-md border border-slate-300 bg-white px-2 py-1.5"
+          >
+            <option value="normal">Normal</option>
+            <option value="error">Server Error 500</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          disabled={!syncControls.canSync}
+          onClick={syncControls.onSync}
+          className={secondaryButtonClass}
+        >
+          Sync
+        </button>
+        <div aria-live="polite" className="space-y-1">
+          <p>Synchronization: {syncControls.status}</p>
+          <p>Pending mutations: {syncControls.pendingCount}</p>
+        </div>
+      </fieldset>
     </section>
   )
 }
 
 Toolbar.propTypes = {
+  syncControls: PropTypes.shape({
+    mode: PropTypes.string.isRequired,
+    onModeChange: PropTypes.func.isRequired,
+    status: PropTypes.string.isRequired,
+    pendingCount: PropTypes.number.isRequired,
+    canSync: PropTypes.bool.isRequired,
+    onSync: PropTypes.func.isRequired,
+  }).isRequired,
   searchQuery: PropTypes.string.isRequired,
   selectedTag: PropTypes.oneOf(['All', ...activityCategories]).isRequired,
   onSearchChange: PropTypes.func.isRequired,
