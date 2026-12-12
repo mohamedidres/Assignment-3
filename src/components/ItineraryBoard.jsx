@@ -1,9 +1,10 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import PropTypes from 'prop-types'
 import DayColumn from './DayColumn.jsx'
 
 export default function ItineraryBoard({
   days,
+  currency,
   activities,
   onRenameDay,
   onArchiveDay,
@@ -12,6 +13,16 @@ export default function ItineraryBoard({
   onDeleteActivity,
 }) {
   const boardRef = useRef(null)
+  const columns = useMemo(
+    () =>
+      days.map((day) => ({
+        day,
+        dayActivities: activities.filter(
+          (activity) => activity.dayId === day.id,
+        ),
+      })),
+    [days, activities],
+  )
 
   return (
     <section
@@ -25,10 +36,11 @@ export default function ItineraryBoard({
           No active days. Add a day to start planning.
         </p>
       )}
-      {days.map((day) => (
+      {columns.map(({ day, dayActivities }) => (
         <DayColumn
           key={day.id}
           title={day.title}
+          currency={currency}
           isUnscheduled={day.isUnscheduled}
           onRename={(title) => onRenameDay(day.id, title)}
           onArchive={() => {
@@ -38,9 +50,7 @@ export default function ItineraryBoard({
           onAddActivity={(fields) => onAddActivity(day.id, fields)}
           onUpdateActivity={onUpdateActivity}
           onDeleteActivity={onDeleteActivity}
-          activities={activities.filter(
-            (activity) => activity.dayId === day.id,
-          )}
+          activities={dayActivities}
         />
       ))}
     </section>
@@ -55,6 +65,7 @@ ItineraryBoard.propTypes = {
       isUnscheduled: PropTypes.bool.isRequired,
     }),
   ).isRequired,
+  currency: PropTypes.oneOf(['EGP', 'USD', 'EUR']).isRequired,
   onRenameDay: PropTypes.func.isRequired,
   onArchiveDay: PropTypes.func.isRequired,
   onAddActivity: PropTypes.func.isRequired,

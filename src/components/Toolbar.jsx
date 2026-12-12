@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
+import { formatMoney } from '../utils/helpers.js'
 import { validateDayTitle } from '../utils/validators.js'
 
-export default function Toolbar({ categories, onAddDay }) {
+export default function Toolbar({
+  categories,
+  onAddDay,
+  budget,
+  totalCost,
+  scheduledCount,
+  currency,
+}) {
   const [isAdding, setIsAdding] = useState(false)
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
@@ -135,6 +143,12 @@ export default function Toolbar({ categories, onAddDay }) {
           )}
         </form>
       )}
+      <p className="w-full border-t border-slate-200 pt-3 text-slate-600">
+        Estimated spending {formatMoney(totalCost, currency)} /{' '}
+        {formatMoney(budget, currency)}
+        <span aria-hidden="true"> · </span>
+        <span>Scheduled activities: {scheduledCount}</span>
+      </p>
     </section>
   )
 }
@@ -142,4 +156,8 @@ export default function Toolbar({ categories, onAddDay }) {
 Toolbar.propTypes = {
   categories: PropTypes.arrayOf(PropTypes.string).isRequired,
   onAddDay: PropTypes.func.isRequired,
+  budget: PropTypes.number.isRequired,
+  totalCost: PropTypes.number.isRequired,
+  scheduledCount: PropTypes.number.isRequired,
+  currency: PropTypes.oneOf(['EGP', 'USD', 'EUR']).isRequired,
 }

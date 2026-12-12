@@ -1,28 +1,52 @@
-import { useContext } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import Header from './components/Header.jsx'
 import ItineraryBoard from './components/ItineraryBoard.jsx'
 import Toolbar from './components/Toolbar.jsx'
 import { TripContext } from './context/TripProvider.jsx'
+import { totalActivityCost } from './utils/helpers.js'
 
 export default function App() {
   const { state, dispatch } = useContext(TripContext)
   const { trip, days, activities } = state
-  const activeDays = days.filter((day) => !day.archived)
-  const activeDayIds = new Set(activeDays.map((day) => day.id))
-  const activeActivities = activities.filter((activity) =>
-    activeDayIds.has(activity.dayId),
+  const [currency, setCurrency] = useState('EGP')
+  const activeDays = useMemo(() => days.filter((day) => !day.archived), [days])
+  const activeActivities = useMemo(() => {
+    const activeDayIds = new Set(activeDays.map((day) => day.id))
+    return activities.filter((activity) => activeDayIds.has(activity.dayId))
+  }, [activeDays, activities])
+
+  const {
+    totalCost,
+    scheduledCount,
+    scheduledDayCount,
+    remainingBudget,
+    budgetUsagePercentage,
+  } = useMemo(() => {
+    const totalCost = totalActivityCost(activeActivities)
+    const activeColumnCount = activeDays.length
+    const unscheduledDay = activeDays.find((day) => day.isUnscheduled)
+    const scheduledCount = activeActivities.filter(
+      (activity) => activity.dayId !== unscheduledDay?.id,
+    ).length
+    const percentage =
+      trip.budget === 0 && totalCost === 0 ? 0 : (totalCost / trip.budget) * 100
+
+    return {
+      totalCost,
+      scheduledCount,
+      scheduledDayCount: activeColumnCount - Number(Boolean(unscheduledDay)),
+      remainingBudget: trip.budget - totalCost,
+      budgetUsagePercentage: Number.isFinite(percentage) ? percentage : null,
+    }
+  }, [activeActivities, activeDays, trip.budget])
+
+  const categories = useMemo(
+    () =>
+      [
+        ...new Set(activeActivities.flatMap((activity) => activity.tags)),
+      ].sort(),
+    [activeActivities],
   )
-  const totalCost = activeActivities.reduce(
-    (sum, activity) => sum + activity.cost,
-    0,
-  )
-  const unscheduledDay = activeDays.find((day) => day.isUnscheduled)
-  const scheduledCount = activeActivities.filter(
-    (activity) => activity.dayId !== unscheduledDay?.id,
-  ).length
-  const categories = [
-    ...new Set(activeActivities.flatMap((activity) => activity.tags)),
-  ].sort()
 
   function updateBudget(budget) {
     dispatch({ type: 'SET_BUDGET', payload: budget })
@@ -88,11 +112,24 @@ export default function App() {
         onBudgetChange={updateBudget}
         totalCost={totalCost}
         scheduledCount={scheduledCount}
+        scheduledDayCount={scheduledDayCount}
+        remainingBudget={remainingBudget}
+        budgetUsagePercentage={budgetUsagePercentage}
+        currency={currency}
+        onCurrencyChange={setCurrency}
       />
       <main className="mx-auto min-w-0 max-w-7xl space-y-4 px-4 py-6 sm:px-6">
-        <Toolbar categories={categories} onAddDay={addDay} />
+        <Toolbar
+          categories={categories}
+          onAddDay={addDay}
+          budget={trip.budget}
+          totalCost={totalCost}
+          scheduledCount={scheduledCount}
+          currency={currency}
+        />
         <ItineraryBoard
           days={activeDays}
+          currency={currency}
           activities={activeActivities}
           onRenameDay={renameDay}
           onArchiveDay={archiveDay}

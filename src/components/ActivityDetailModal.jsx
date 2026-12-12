@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
+import { formatMoney } from '../utils/helpers.js'
 import { activityCategories, validateActivity } from '../utils/validators.js'
 
 export default function ActivityDetailModal({
   mode,
   activity,
   dayTitle,
+  currency,
   onSave,
   onClose,
 }) {
@@ -126,7 +128,7 @@ export default function ActivityDetailModal({
             </div>
             <div>
               <dt className="font-semibold">Estimated cost</dt>
-              <dd>{activity.cost.toLocaleString('en-EG')} L.E.</dd>
+              <dd>{formatMoney(activity.cost, currency)}</dd>
             </div>
             <div>
               <dt className="font-semibold">Categories</dt>
@@ -305,6 +307,7 @@ ActivityDetailModal.propTypes = {
     tags: PropTypes.arrayOf(PropTypes.string).isRequired,
   }),
   dayTitle: PropTypes.string.isRequired,
+  currency: PropTypes.oneOf(['EGP', 'USD', 'EUR']).isRequired,
   onSave: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
 }

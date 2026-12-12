@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types'
+import { formatMoney } from '../utils/helpers.js'
 
-export default function ActivityCard({ activity, onOpen }) {
+export default function ActivityCard({ activity, currency, onOpen }) {
   const { id, title, notes, duration, cost, tags } = activity
 
   function openDialog(event, mode) {
@@ -27,7 +28,7 @@ export default function ActivityCard({ activity, onOpen }) {
       )}
       <p className="font-medium text-slate-700">
         {duration} min <span aria-hidden="true">·</span>{' '}
-        {cost.toLocaleString('en-EG')} L.E.
+        {formatMoney(cost, currency)}
       </p>
       {tags.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Categories">
@@ -77,5 +78,6 @@ ActivityCard.propTypes = {
     cost: PropTypes.number.isRequired,
     tags: PropTypes.arrayOf(PropTypes.string).isRequired,
   }).isRequired,
+  currency: PropTypes.oneOf(['EGP', 'USD', 'EUR']).isRequired,
   onOpen: PropTypes.func.isRequired,
 }

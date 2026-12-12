@@ -1,5 +1,11 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
+import {
+  formatDuration,
+  formatMoney,
+  totalActivityCost,
+  totalActivityDuration,
+} from '../utils/helpers.js'
 import ActivityCard from './ActivityCard.jsx'
 import ActivityDetailModal from './ActivityDetailModal.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
@@ -7,6 +13,7 @@ import InlineEditor from './InlineEditor.jsx'
 
 export default function DayColumn({
   title,
+  currency,
   activities,
   isUnscheduled,
   onRename,
@@ -22,11 +29,13 @@ export default function DayColumn({
     (activity) => activity.id === activityDialog?.activityId,
   )
 
-  const totalDuration = activities.reduce(
-    (sum, activity) => sum + activity.duration,
-    0,
+  const { totalDuration, totalCost } = useMemo(
+    () => ({
+      totalDuration: totalActivityDuration(activities),
+      totalCost: totalActivityCost(activities),
+    }),
+    [activities],
   )
-  const totalCost = activities.reduce((sum, activity) => sum + activity.cost, 0)
 
   function openActivityDialog(mode, activityId) {
     setActivityDialog({ mode, activityId })
@@ -58,10 +67,19 @@ export default function DayColumn({
     >
       <header className="space-y-2">
         <InlineEditor title={title} onSave={onRename} />
-        <p className="text-sm text-slate-600">
-          {totalDuration} min <span aria-hidden="true">·</span>{' '}
-          {totalCost.toLocaleString('en-EG')} L.E.
-        </p>
+        <div>
+          <p className="text-sm text-slate-600">
+            {formatDuration(totalDuration)} <span aria-hidden="true">·</span>{' '}
+            {formatMoney(totalCost, currency)}
+          </p>
+          <div role="status" aria-live="polite" aria-atomic="true">
+            {!isUnscheduled && totalDuration > 720 && (
+              <p className="mt-2 w-fit rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-sm font-medium text-amber-950">
+                Overpacked Day
+              </p>
+            )}
+          </div>
+        </div>
         {!isUnscheduled && (
           <button
             type="button"
@@ -81,6 +99,7 @@ export default function DayColumn({
         <ActivityCard
           key={activity.id}
           activity={activity}
+          currency={currency}
           onOpen={openActivityDialog}
         />
       ))}
@@ -119,6 +138,7 @@ export default function DayColumn({
             mode={activityDialog.mode}
             activity={selectedActivity}
             dayTitle={title}
+            currency={currency}
             onSave={saveActivity}
             onClose={closeActivityDialog}
           />
@@ -141,6 +161,7 @@ export default function DayColumn({
 
 DayColumn.propTypes = {
   title: PropTypes.string.isRequired,
+  currency: PropTypes.oneOf(['EGP', 'USD', 'EUR']).isRequired,
   isUnscheduled: PropTypes.bool.isRequired,
   onRename: PropTypes.func.isRequired,
   onArchive: PropTypes.func.isRequired,
