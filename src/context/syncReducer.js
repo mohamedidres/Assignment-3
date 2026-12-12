@@ -1,5 +1,10 @@
 import { isTripHistory } from '../services/storage.js'
-import { initialHistory, tripHistoryReducer } from './tripReducer.js'
+import { mergeEntity, mutationTarget, readEntity } from './conflicts.js'
+import {
+  historyLimit,
+  initialHistory,
+  tripHistoryReducer,
+} from './tripReducer.js'
 
 const editableFields = ['title', 'notes', 'duration', 'cost', 'tags']
 
@@ -81,6 +86,11 @@ function historyTarget(history, type) {
 
 function prepareMutation(history, mutation) {
   const { action } = mutation
+  const target = mutationTarget(action)
+  mutation = {
+    ...mutation,
+    baseVersion: readEntity(history.present, target)?.version ?? 0,
+  }
   if (action.type === 'UNDO' || action.type === 'REDO') {
     return {
       ...mutation,
@@ -116,6 +126,25 @@ function prepareMutation(history, mutation) {
 export function applyTripMutation(history, mutation) {
   let { action } = mutation
   const { present } = history
+
+  if (mutation.resolution && mutation.resolution.target.kind !== 'history') {
+    const { target, draft, beforeActivityId } = mutation.resolution
+    const updated = mergeEntity(
+      present,
+      target,
+      draft,
+      mutation.timestamp,
+      beforeActivityId,
+    )
+    if (updated === present) {
+      return history
+    }
+    return {
+      past: [...history.past, present].slice(-historyLimit),
+      present: { ...updated, snapshotId: mutation.id },
+      future: [],
+    }
+  }
 
   if (action.type === 'UNDO' || action.type === 'REDO') {
     const target = historyTarget(history, action.type)
@@ -206,6 +235,20 @@ function hydrateSync(saved) {
   return { ...confirmed, confirmed, revision: 0, pendingMutations: [] }
 }
 
+function replayPending(confirmed, pending) {
+  let history = confirmed
+  const pendingMutations = []
+  for (const mutation of pending) {
+    const updated = applyTripMutation(history, mutation)
+    // Operations depending on a rejected entity or history entry no longer apply.
+    if (updated !== history) {
+      pendingMutations.push(mutation)
+      history = updated
+    }
+  }
+  return { ...history, pendingMutations }
+}
+
 export function syncReducer(state, event) {
   switch (event.type) {
     case 'HYDRATE_SYNC':
@@ -229,6 +272,75 @@ export function syncReducer(state, event) {
       }
     }
 
+    case 'SYNC_CONFLICT': {
+      const { id, server, target } = event.payload
+      const mutation = state.pendingMutations[0]
+      if (mutation?.id !== id) {
+        return state
+      }
+
+      const local = applyTripMutation(state.confirmed, mutation).present
+      const draft = mutation.resolution
+        ? mutation.resolution.draft
+        : readEntity(local, target)
+      const index = local.activities.findIndex(
+        (activity) => activity.id === target.id,
+      )
+      const beforeActivityId =
+        target.kind === 'activity' && draft && index >= 0
+          ? (local.activities
+              .slice(index + 1)
+              .find((activity) => activity.dayId === draft.dayId)?.id ?? null)
+          : undefined
+      return {
+        ...state,
+        conflict: {
+          id,
+          target,
+          server,
+          draft,
+          beforeActivityId: mutation.resolution
+            ? mutation.resolution.beforeActivityId
+            : beforeActivityId,
+          localDays: local.days,
+          resolving: false,
+        },
+      }
+    }
+
+    case 'KEEP_LOCAL': {
+      const conflict = state.conflict
+      if (!conflict || conflict.resolving) {
+        return state
+      }
+
+      const { target, draft, beforeActivityId, server } = conflict
+      const mutation = {
+        ...state.pendingMutations[0],
+        timestamp: event.payload,
+        resolution: { target, draft, beforeActivityId },
+        baseVersion: readEntity(server.history.present, target)?.version ?? 0,
+      }
+      if (target.kind === 'history') {
+        mutation.fromSnapshotId = server.history.present.snapshotId
+      }
+
+      // Retain the resolution request itself even if the server must reject it.
+      const resolved = applyTripMutation(server.history, mutation)
+      const following = replayPending(resolved, state.pendingMutations.slice(1))
+      return {
+        ...following,
+        confirmed: server.history,
+        revision: server.revision,
+        pendingMutations: [mutation, ...state.pendingMutations.slice(1)],
+        conflict: { ...conflict, resolving: true },
+      }
+    }
+
+    case 'RESOLUTION_FAILED':
+      return { ...state, conflict: { ...state.conflict, resolving: false } }
+
+    case 'ACCEPT_SERVER':
     case 'ACK_MUTATION':
     case 'REJECT_MUTATION': {
       const { id, server } = event.payload
@@ -237,22 +349,11 @@ export function syncReducer(state, event) {
       }
 
       const confirmed = server?.history ?? state.confirmed
-      let history = confirmed
-      const pendingMutations = []
-      for (const mutation of state.pendingMutations.slice(1)) {
-        const updated = applyTripMutation(history, mutation)
-        // Drop dependent operations whose target or history entry disappeared during rollback.
-        if (updated !== history) {
-          pendingMutations.push(mutation)
-          history = updated
-        }
-      }
-
       return {
-        ...history,
+        ...replayPending(confirmed, state.pendingMutations.slice(1)),
         confirmed,
         revision: server?.revision ?? state.revision,
-        pendingMutations,
+        conflict: null,
       }
     }
 

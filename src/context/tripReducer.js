@@ -298,7 +298,7 @@ export function tripReducer(state, action) {
   }
 }
 
-const historyLimit = 20
+export const historyLimit = 20
 
 export const initialHistory = { past: [], present: initialState, future: [] }
 

@@ -7,9 +7,11 @@ import {
   useState,
 } from 'react'
 import PropTypes from 'prop-types'
+import ConflictModal from '../components/ConflictModal.jsx'
 import Toast from '../components/Toast.jsx'
 import { sendTripMutation } from '../services/api.js'
 import { loadTripData, saveTripData } from '../services/storage.js'
+import { readEntity } from './conflicts.js'
 import { syncReducer } from './syncReducer.js'
 
 export const TripContext = createContext(null)
@@ -22,9 +24,13 @@ export default function TripProvider({ children }) {
   const [syncRequested, setSyncRequested] = useState(false)
   const [syncError, setSyncError] = useState('')
   const [toast, setToast] = useState(null)
+  const [isConflictOpen, setConflictOpen] = useState(false)
   const inFlight = useRef(null)
   const pendingCount = history?.pendingMutations.length ?? 0
-  const isSyncing = isOnline && syncRequested && pendingCount > 0
+  const conflict = history?.conflict
+  const conflictBlocked = Boolean(conflict && !conflict.resolving)
+  const isSyncing =
+    isOnline && syncRequested && pendingCount > 0 && !conflictBlocked
   const dismissToast = useCallback(() => setToast(null), [])
 
   useEffect(() => {
@@ -39,21 +45,39 @@ export default function TripProvider({ children }) {
   }, [history])
 
   useEffect(() => {
-    function updateNetworkStatus() {
-      setIsOnline(navigator.onLine)
-      if (!navigator.onLine) {
-        setSyncRequested(false)
-        setToast({ message: 'Working offline. Changes are saved locally.' })
-      }
+    function handleOnline() {
+      setIsOnline(true)
+      setSyncError('')
+      setSyncRequested(true)
     }
 
-    window.addEventListener('online', updateNetworkStatus)
-    window.addEventListener('offline', updateNetworkStatus)
+    function handleOffline() {
+      setIsOnline(false)
+      setSyncRequested(false)
+      setToast({ message: 'Working offline. Changes are saved locally.' })
+    }
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
     return () => {
-      window.removeEventListener('online', updateNetworkStatus)
-      window.removeEventListener('offline', updateNetworkStatus)
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
     }
   }, [])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (
+        navigator.onLine &&
+        pendingCount > 0 &&
+        !conflictBlocked &&
+        !inFlight.current
+      ) {
+        setSyncRequested(true)
+      }
+    }, 30000)
+    return () => window.clearInterval(timer)
+  }, [pendingCount, conflictBlocked])
 
   useEffect(() => {
     const mutation = history?.pendingMutations[0]
@@ -73,12 +97,39 @@ export default function TripProvider({ children }) {
         )
         inFlight.current = null
         dispatch({ type: 'ACK_MUTATION', payload: { id: mutation.id, server } })
-        setToast((previous) =>
-          previous?.error ? previous : { message: 'Changes saved.' },
-        )
+        if (mutation.resolution) {
+          setToast({ message: 'Your version was synchronized.' })
+        } else if (server.ignored) {
+          setToast({ message: 'The latest server version was kept.' })
+        } else {
+          setToast((previous) =>
+            previous?.error ? previous : { message: 'Changes saved.' },
+          )
+        }
       } catch (error) {
         inFlight.current = null
+        if (
+          error.status === 409 &&
+          error.conflict?.mutationId === mutation.id
+        ) {
+          dispatch({
+            type: 'SYNC_CONFLICT',
+            payload: { id: mutation.id, ...error.conflict },
+          })
+          setSyncRequested(false)
+          setConflictOpen(true)
+          return
+        }
         if (error.status === 500) {
+          if (mutation.resolution) {
+            dispatch({ type: 'RESOLUTION_FAILED' })
+            setSyncRequested(false)
+            setToast({
+              message: 'Resolution failed. Your change is still queued.',
+              error: true,
+            })
+            return
+          }
           dispatch({ type: 'REJECT_MUTATION', payload: { id: mutation.id } })
           setToast({ message: 'Update failed. Changes reverted.', error: true })
           return
@@ -87,7 +138,7 @@ export default function TripProvider({ children }) {
         setSyncRequested(false)
         const message = error.status
           ? `Synchronization failed (HTTP ${error.status}). Changes remain queued.`
-          : 'Network unavailable. Changes remain queued.'
+          : 'Synchronization failed. Network unavailable. Changes remain queued.'
         setSyncError(message)
         setToast({ message, error: true })
       }
@@ -115,10 +166,38 @@ export default function TripProvider({ children }) {
     setSyncRequested(true)
   }
 
+  function keepLocalVersion() {
+    document.getElementById('mock-response-mode')?.focus()
+    const remote = readEntity(conflict.server.history.present, conflict.target)
+    const latest = Math.max(
+      Date.now(),
+      (Date.parse(remote?.lastModifiedAt) || 0) + 1,
+    )
+    dispatch({ type: 'KEEP_LOCAL', payload: new Date(latest).toISOString() })
+    setConflictOpen(false)
+    requestSync()
+  }
+
+  function useServerVersion() {
+    document.getElementById('mock-response-mode')?.focus()
+    dispatch({
+      type: 'ACCEPT_SERVER',
+      payload: { id: conflict.id, server: conflict.server },
+    })
+    setConflictOpen(false)
+    setToast({ message: 'Server version accepted.' })
+    requestSync()
+  }
+
   let syncStatus =
-    syncError || (pendingCount > 0 ? 'Awaiting manual sync' : 'Up to date')
-  if (!isOnline) syncStatus = 'Offline'
+    syncError ||
+    (pendingCount > 0 ? 'Awaiting synchronization' : 'All changes synced')
+  if (!isOnline)
+    syncStatus = saveFailed
+      ? 'Offline — local save failed'
+      : 'Offline — changes saved locally'
   if (isSyncing) syncStatus = 'Syncing'
+  if (conflictBlocked) syncStatus = 'Conflict requires resolution'
 
   if (!history) {
     return (
@@ -161,7 +240,10 @@ export default function TripProvider({ children }) {
           onModeChange: setMode,
           status: syncStatus,
           pendingCount,
-          canSync: isOnline && pendingCount > 0 && !isSyncing,
+          canSync:
+            isOnline && pendingCount > 0 && !isSyncing && !conflictBlocked,
+          hasConflict: conflictBlocked,
+          onResolveConflict: () => setConflictOpen(true),
           onSync: requestSync,
         },
       }}
@@ -176,6 +258,14 @@ export default function TripProvider({ children }) {
         </p>
       )}
       {children}
+      {isConflictOpen && conflictBlocked && (
+        <ConflictModal
+          conflict={conflict}
+          onKeep={keepLocalVersion}
+          onUseServer={useServerVersion}
+          onClose={() => setConflictOpen(false)}
+        />
+      )}
       {toast && <Toast notice={toast} onDismiss={dismissToast} />}
     </TripContext.Provider>
   )

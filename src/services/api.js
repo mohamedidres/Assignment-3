@@ -16,6 +16,7 @@ export async function sendTripMutation(mutation, revision, confirmed, mode) {
       new Error(body?.message ?? `Request failed (${response.status}).`),
       {
         status: response.status,
+        conflict: body?.conflict,
       },
     )
   }

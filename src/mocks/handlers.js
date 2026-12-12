@@ -1,8 +1,30 @@
 import { delay, http, HttpResponse } from 'msw'
+import {
+  mutationTarget,
+  readEntity,
+  simulateRemoteChange,
+  writeWins,
+} from '../context/conflicts.js'
 import { applyTripMutation } from '../context/syncReducer.js'
 import { isTripHistory } from '../services/storage.js'
 
 const serverKey = 'smart-trip-planner:mock-server'
+const timestampUpdates = [
+  'UPDATE_ACTIVITY',
+  'MOVE_ACTIVITY',
+  'RENAME_DAY',
+  'ARCHIVE_DAY',
+]
+
+function conflictResponse(server, target, mutationId) {
+  return HttpResponse.json(
+    {
+      message: 'The server has a different version.',
+      conflict: { server, target, mutationId },
+    },
+    { status: 409 },
+  )
+}
 
 export const handlers = [
   http.post('/api/trip/mutations', async ({ request }) => {
@@ -26,30 +48,78 @@ export const handlers = [
         )
       }
 
-      // Bootstrap once from the confirmed local baseline when upgrading an existing browser.
       const history = stored?.history ?? baseline
-      if (revision !== (stored?.revision ?? 0) || !isTripHistory(history)) {
+      if (!isTripHistory(history)) {
         return HttpResponse.json(
-          { message: 'The mock server revision changed.' },
-          { status: 409 },
+          { message: 'The server baseline is unavailable.' },
+          { status: 503 },
         )
       }
 
-      const updated = applyTripMutation(history, mutation)
-      if (updated === history) {
-        return HttpResponse.json(
-          { message: 'The mutation no longer applies.' },
-          { status: 409 },
-        )
+      const server = stored ?? { history, revision: 0 }
+      const target = mutationTarget(mutation.action)
+      const entity = readEntity(history.present, target)
+      if (mode === 'conflict' && !mutation.resolution) {
+        if (server.lastConflictId !== mutation.id) {
+          const timestamp = new Date(
+            Math.max(Date.now(), Date.parse(entity?.lastModifiedAt) || 0) + 1,
+          ).toISOString()
+          const remote = simulateRemoteChange(
+            history,
+            mutation,
+            target,
+            timestamp,
+          )
+          const changed = {
+            ...server,
+            history: remote,
+            revision: server.revision + 1,
+            lastConflictId: mutation.id,
+          }
+          localStorage.setItem(serverKey, JSON.stringify(changed))
+          return conflictResponse(changed, target, mutation.id)
+        }
+        return conflictResponse(server, target, mutation.id)
       }
 
-      const server = {
+      const comparesTimestamp =
+        !mutation.resolution &&
+        entity &&
+        timestampUpdates.includes(mutation.action.type)
+      const versionMismatch =
+        mutation.baseVersion !== undefined &&
+        mutation.baseVersion !== (entity?.version ?? 0)
+      if (
+        (!comparesTimestamp &&
+          (revision !== server.revision || versionMismatch)) ||
+        revision > server.revision
+      ) {
+        return conflictResponse(server, target, mutation.id)
+      }
+
+      const incomingTimestamp =
+        mutation.action.payload?.lastModifiedAt ??
+        mutation.action.payload?.timestamp ??
+        mutation.timestamp
+      const ignored =
+        comparesTimestamp &&
+        !writeWins(incomingTimestamp, entity.lastModifiedAt)
+      const updated = ignored ? history : applyTripMutation(history, mutation)
+      const budgetAlreadyMatches =
+        mutation.resolution?.target.kind === 'budget' &&
+        mutation.resolution.draft.budget === history.present.trip.budget
+      if (!ignored && updated === history && !budgetAlreadyMatches) {
+        return conflictResponse(server, target, mutation.id)
+      }
+
+      const acknowledged = {
         history: updated,
-        revision: revision + 1,
+        revision: server.revision + 1,
         lastMutationId: mutation.id,
+        ignored: Boolean(ignored),
       }
-      localStorage.setItem(serverKey, JSON.stringify(server))
-      return HttpResponse.json(server)
+      localStorage.setItem(serverKey, JSON.stringify(acknowledged))
+      return HttpResponse.json(acknowledged)
     } catch {
       return HttpResponse.json(
         { message: 'The mock server could not save the change.' },

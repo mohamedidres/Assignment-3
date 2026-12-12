@@ -214,12 +214,14 @@ export default function Toolbar({
         <label className="grid gap-1 font-medium">
           Response mode
           <select
+            id="mock-response-mode"
             value={syncControls.mode}
             onChange={(event) => syncControls.onModeChange(event.target.value)}
             className="rounded-md border border-slate-300 bg-white px-2 py-1.5"
           >
             <option value="normal">Normal</option>
             <option value="error">Server Error 500</option>
+            <option value="conflict">Conflict 409</option>
           </select>
         </label>
         <button
@@ -230,6 +232,15 @@ export default function Toolbar({
         >
           Sync
         </button>
+        {syncControls.hasConflict && (
+          <button
+            type="button"
+            onClick={syncControls.onResolveConflict}
+            className={secondaryButtonClass}
+          >
+            Resolve Conflict
+          </button>
+        )}
         <div aria-live="polite" className="space-y-1">
           <p>Synchronization: {syncControls.status}</p>
           <p>Pending mutations: {syncControls.pendingCount}</p>
@@ -247,6 +258,8 @@ Toolbar.propTypes = {
     pendingCount: PropTypes.number.isRequired,
     canSync: PropTypes.bool.isRequired,
     onSync: PropTypes.func.isRequired,
+    hasConflict: PropTypes.bool.isRequired,
+    onResolveConflict: PropTypes.func.isRequired,
   }).isRequired,
   searchQuery: PropTypes.string.isRequired,
   selectedTag: PropTypes.oneOf(['All', ...activityCategories]).isRequired,
