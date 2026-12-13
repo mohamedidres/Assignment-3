@@ -62,5 +62,4 @@ One issue showed up when moving a card to the end of a long day with the keyboar
 
 - [Accessibility audit](docs/ACCESSIBILITY-AUDIT.md)
 - [Performance trace and analysis](docs/PERFORMANCE-NOTES.md)
-- [Production build](docs/BUILD-EVIDENCE.md)
-- [Rubric review](docs/REVIEW.md)
+- [Production build output and code-split chunks](docs/vite-build.png)

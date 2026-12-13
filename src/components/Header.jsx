@@ -20,7 +20,10 @@ export default function Header({
   const [budgetError, setBudgetError] = useState(false)
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
+    const root = document.documentElement
+    root.dataset.theme = theme
+    root.classList.toggle('light', theme === 'Light')
+    root.classList.toggle('dark', theme === 'Dark')
   }, [theme])
 
   const nextTheme = theme === 'Light' ? 'Dark' : 'Light'
@@ -168,7 +171,7 @@ export default function Header({
         <div role="status" aria-live="polite" aria-atomic="true">
           {remainingBudget < 0 && (
             <p className="mt-3 w-fit rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-950">
-              Budget exceeded by {formatMoney(-remainingBudget, currency)}.
+              Budget exceeded by {formatMoney(-remainingBudget, currency)}
             </p>
           )}
         </div>

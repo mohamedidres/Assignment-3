@@ -213,6 +213,22 @@ function hydrateSync(saved) {
         typeof item.action?.type === 'string',
     )
   ) {
+    // A damaged conflict must not block the board or discard queued edits.
+    const { conflict, pendingMutations } = saved
+    if (
+      conflict &&
+      (!pendingMutations.length ||
+        conflict.id !== pendingMutations[0].id ||
+        !conflict.target?.kind ||
+        !isTripHistory(conflict.server?.history) ||
+        !Number.isInteger(conflict.server.revision) ||
+        !Array.isArray(conflict.localDays) ||
+        (conflict.target.kind === 'activity' &&
+          conflict.draft &&
+          !Array.isArray(conflict.draft.tags)))
+    ) {
+      return { ...saved, conflict: null }
+    }
     return saved
   }
 
