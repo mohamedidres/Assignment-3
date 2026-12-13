@@ -9,9 +9,7 @@ export default function Toast({ notice, onDismiss }) {
 
   return (
     <aside className="fixed inset-x-4 bottom-4 z-20 ml-auto flex max-w-sm items-start gap-3 rounded-md border border-slate-300 bg-white p-3 text-sm shadow-sm">
-      <p role={notice.error ? 'alert' : 'status'} className="flex-1">
-        {notice.message}
-      </p>
+      <p className="flex-1">{notice.message}</p>
       <button
         type="button"
         onClick={onDismiss}

@@ -184,6 +184,7 @@ export default function App() {
 
       if (key === 'n') {
         if (unscheduledDay) {
+          document.getElementById('quick-add')?.focus()
           setIsQuickAdding(true)
         }
       } else {

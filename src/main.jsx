@@ -1,3 +1,4 @@
+import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
@@ -14,9 +15,11 @@ async function startApplication() {
 
   createRoot(document.getElementById('root')).render(
     <StrictMode>
-      <TripProvider>
-        <App />
-      </TripProvider>
+      <ErrorBoundary>
+        <TripProvider>
+          <App />
+        </TripProvider>
+      </ErrorBoundary>
     </StrictMode>,
   )
 }

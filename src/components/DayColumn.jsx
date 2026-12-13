@@ -125,9 +125,9 @@ function DayColumn({
     dropTarget?.drag === drag ? dropTarget?.beforeActivityId : undefined
   const addActivityButtonRef = useRef(null)
   const restoreActivityFocus = useRef(false)
-  const selectedActivity = activities.find(
-    (activity) => activity.id === activityDialog?.activityId,
-  )
+  const selectedActivity =
+    activityDialog &&
+    activities.find((activity) => activity.id === activityDialog?.activityId)
 
   const { totalDuration, totalCost } = useMemo(
     () => ({
@@ -251,7 +251,7 @@ function DayColumn({
           <div role="status" aria-live="polite" aria-atomic="true">
             {!isUnscheduled && totalDuration > 720 && (
               <p className="mt-2 w-fit rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-sm font-medium text-amber-950">
-                Overpacked Day
+                Overpacked Day<span className="sr-only">: {title}</span>
               </p>
             )}
           </div>
@@ -280,68 +280,81 @@ function DayColumn({
         onScroll={scrollList}
         onDragOverCapture={scrollDrag}
         className={
-          virtual ? 'virtual-list relative overflow-y-auto p-1' : 'space-y-3'
+          virtual
+            ? 'virtual-list relative overflow-y-auto p-1'
+            : '[&>ol]:space-y-3'
         }
         style={virtual ? { height: viewport } : undefined}
       >
-        {virtual && <div style={{ height: start * rowHeight }} />}
-        {rows.map((activity, row) => {
-          const index = positions.get(activity.id)
-          const previousActivity = activities[index - 1]
-          const nextActivity = activities[index + 1]
-          const afterNextActivity = activities[index + 2]
-
-          return (
-            <div
-              key={activity.id}
-              data-row={start + row}
-              style={
-                pinned && activity.id === drag.activityId
-                  ? {
-                      position: 'absolute',
-                      top: 0,
-                      opacity: 0,
-                      pointerEvents: 'none',
-                    }
-                  : virtual
-                    ? { height: rowHeight }
-                    : undefined
-              }
-              onDragOver={(event) => allowDrop(event, activity.id)}
-              onDragLeave={(event) => leaveDropTarget(event, activity.id)}
-              onDrop={(event) => dropActivity(event, activity.id)}
-              className={
-                highlightedTarget === activity.id
-                  ? 'relative rounded-md outline-2 outline-offset-2 outline-teal-700'
-                  : ''
-              }
-            >
-              {highlightedTarget === activity.id && (
-                <p className="pointer-events-none absolute inset-x-0 top-0 z-10 truncate rounded-t-md bg-teal-800 px-2 py-1 text-xs font-medium text-white">
-                  Drop before {activity.title}
-                </p>
-              )}
-              <ActivityCard
-                activity={activity}
-                currency={currency}
-                destinations={otherDays}
-                isDragging={drag?.activityId === activity.id}
-                onDragChange={onDragChange}
-                onMove={onMoveActivity}
-                previousId={previousActivity?.id}
-                downTarget={
-                  nextActivity ? (afterNextActivity?.id ?? null) : undefined
+        <ol
+          style={
+            virtual
+              ? {
+                  paddingTop: start * rowHeight,
+                  paddingBottom: (visibleActivities.length - end) * rowHeight,
                 }
-                onOpen={openActivityDialog}
-              />
-            </div>
-          )
-        })}
-        {virtual && (
-          <div
-            style={{ height: (visibleActivities.length - end) * rowHeight }}
-          />
-        )}
+              : undefined
+          }
+        >
+          {rows.map((activity, row) => {
+            const index = positions.get(activity.id)
+            const previousActivity = activities[index - 1]
+            const nextActivity = activities[index + 1]
+            const afterNextActivity = activities[index + 2]
+
+            return (
+              <li
+                aria-posinset={
+                  pinned && activity.id === drag.activityId
+                    ? visibleActivities.indexOf(activity) + 1
+                    : start + row + 1
+                }
+                aria-setsize={visibleActivities.length}
+                key={activity.id}
+                data-row={start + row}
+                style={
+                  pinned && activity.id === drag.activityId
+                    ? {
+                        position: 'absolute',
+                        top: 0,
+                        opacity: 0,
+                        pointerEvents: 'none',
+                      }
+                    : virtual
+                      ? { height: rowHeight }
+                      : undefined
+                }
+                onDragOver={(event) => allowDrop(event, activity.id)}
+                onDragLeave={(event) => leaveDropTarget(event, activity.id)}
+                onDrop={(event) => dropActivity(event, activity.id)}
+                className={
+                  highlightedTarget === activity.id
+                    ? 'relative rounded-md outline-2 outline-offset-2 outline-teal-700'
+                    : ''
+                }
+              >
+                {highlightedTarget === activity.id && (
+                  <p className="pointer-events-none absolute inset-x-0 top-0 z-10 truncate rounded-t-md bg-teal-800 px-2 py-1 text-xs font-medium text-white">
+                    Drop before {activity.title}
+                  </p>
+                )}
+                <ActivityCard
+                  activity={activity}
+                  currency={currency}
+                  destinations={otherDays}
+                  isDragging={drag?.activityId === activity.id}
+                  onDragChange={onDragChange}
+                  onMove={onMoveActivity}
+                  previousId={previousActivity?.id}
+                  downTarget={
+                    nextActivity ? (afterNextActivity?.id ?? null) : undefined
+                  }
+                  onOpen={openActivityDialog}
+                />
+              </li>
+            )
+          })}
+        </ol>
       </div>
       {visibleActivities.length === 0 && (
         <p className="rounded-md border border-dashed border-slate-300 p-3 text-sm text-slate-600">

@@ -1,3 +1,4 @@
+import { closeDialog } from '../utils/dialog.js'
 import { useEffect, useId, useRef } from 'react'
 import PropTypes from 'prop-types'
 
@@ -19,7 +20,7 @@ export default function ConfirmDialog({
     dialog.showModal()
     cancelRef.current.focus()
 
-    return () => dialog.close()
+    return () => closeDialog(dialog)
   }, [])
 
   function cancelDialog() {

@@ -1,3 +1,4 @@
+import { closeDialog } from '../utils/dialog.js'
 import { useEffect, useId, useRef } from 'react'
 import PropTypes from 'prop-types'
 import { readEntity } from '../context/conflicts.js'
@@ -65,7 +66,7 @@ export default function ConflictModal({
     const dialog = dialogRef.current
     dialog.showModal()
     closeRef.current.focus()
-    return () => dialog.close()
+    return () => closeDialog(dialog)
   }, [])
 
   function closeWith(callback) {

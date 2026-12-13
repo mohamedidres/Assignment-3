@@ -71,9 +71,10 @@ export default function InlineEditor({ title, onSave }) {
   return (
     <form onSubmit={saveTitle} data-inline-editor className="space-y-2 text-sm">
       <label className="grid gap-1 font-medium">
-        Day title
+        Day title (required)
         <input
           ref={inputRef}
+          aria-required="true"
           type="text"
           onKeyDown={cancelOnEscape}
           value={draft}

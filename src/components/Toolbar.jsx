@@ -121,6 +121,7 @@ export default function Toolbar({
             onQuickAdd()
           }}
           disabled={!canQuickAdd}
+          id="quick-add"
           aria-keyshortcuts="Control+N Meta+N"
           title="Ctrl+N or Cmd+N when available"
           className={secondaryButtonClass}
@@ -158,9 +159,10 @@ export default function Toolbar({
         >
           <div className="flex flex-wrap items-end gap-2">
             <label className="grid min-w-0 gap-1 font-medium">
-              New day title
+              New day title (required)
               <input
                 ref={inputRef}
+                aria-required="true"
                 type="text"
                 onKeyDown={cancelOnEscape}
                 value={draft}
@@ -203,6 +205,9 @@ export default function Toolbar({
         <span>Scheduled activities: {scheduledCount}</span>
         <span aria-hidden="true"> · </span>
         <span aria-live="polite" aria-atomic="true">
+          <span className="sr-only">
+            {selectedTag}, {searchQuery || 'all titles'}:{' '}
+          </span>
           {matchingCount} matching{' '}
           {matchingCount === 1 ? 'activity' : 'activities'}
         </span>
@@ -235,6 +240,7 @@ export default function Toolbar({
         {syncControls.hasConflict && (
           <button
             type="button"
+            id="resolve-conflict"
             onClick={syncControls.onResolveConflict}
             className={secondaryButtonClass}
           >

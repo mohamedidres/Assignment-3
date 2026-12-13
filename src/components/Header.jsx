@@ -16,6 +16,8 @@ export default function Header({
   onBudgetChange,
 }) {
   const [budgetDraft, setBudgetDraft] = useState(null)
+  const [theme, setTheme] = useState('Light')
+  const [budgetError, setBudgetError] = useState(false)
   let budgetUsage = 'Over budget'
   if (budgetUsagePercentage !== null) {
     budgetUsage = `${Math.round(budgetUsagePercentage)}%`
@@ -29,6 +31,8 @@ export default function Header({
       event.currentTarget.elements.namedItem('budget').valueAsNumber
 
     if (!Number.isFinite(amount) || amount < 0) {
+      setBudgetError(true)
+      event.currentTarget.elements.namedItem('budget').focus()
       return
     }
 
@@ -48,13 +52,17 @@ export default function Header({
           </div>
 
           <div className="flex flex-wrap items-end gap-3 text-sm">
-            <p role="status" className="pb-2 text-slate-600">
+            <p className="pb-2 text-slate-600">
               {isOnline ? 'Online' : 'Offline'}
             </p>
             <label className="grid gap-1 font-medium">
               Theme
               <select
-                disabled
+                value={theme}
+                onChange={(event) => {
+                  setTheme(event.target.value)
+                  document.documentElement.dataset.theme = event.target.value
+                }}
                 className="rounded-md border border-slate-300 bg-slate-100 px-2 py-1.5 text-slate-600"
               >
                 <option>Light</option>
@@ -120,18 +128,24 @@ export default function Header({
           </label>
           <form
             onSubmit={saveBudget}
+            noValidate
             className="flex flex-wrap items-end gap-2"
           >
             <label className="grid gap-1 font-medium">
-              Edit budget (L.E.)
+              Edit budget (L.E., required)
               <input
                 type="number"
                 name="budget"
                 min="0"
                 step="any"
                 required
+                aria-invalid={budgetError}
+                aria-describedby={budgetError ? 'budget-error' : undefined}
                 value={budgetDraft ?? budget}
-                onChange={(event) => setBudgetDraft(event.target.value)}
+                onChange={(event) => {
+                  setBudgetDraft(event.target.value)
+                  setBudgetError(false)
+                }}
                 className="w-32 rounded-md border border-slate-300 bg-white px-2 py-1.5"
               />
             </label>
@@ -141,6 +155,11 @@ export default function Header({
             >
               Save budget
             </button>
+            {budgetError && (
+              <p id="budget-error" role="alert" className="text-red-700">
+                Enter a budget of zero or more.
+              </p>
+            )}
           </form>
         </div>
         <div role="status" aria-live="polite" aria-atomic="true">

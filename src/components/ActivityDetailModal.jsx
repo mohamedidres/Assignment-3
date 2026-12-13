@@ -1,3 +1,4 @@
+import { closeDialog } from '../utils/dialog.js'
 import { useEffect, useId, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import { formatMoney } from '../utils/helpers.js'
@@ -38,7 +39,7 @@ export default function ActivityDetailModal({
     dialog.showModal()
     firstControlRef.current.focus()
 
-    return () => dialog.close()
+    return () => closeDialog(dialog)
   }, [])
 
   function closeModal() {
@@ -64,6 +65,9 @@ export default function ActivityDetailModal({
 
     if (!fields) {
       setErrors(errors)
+      requestAnimationFrame(() =>
+        dialogRef.current?.querySelector('[aria-invalid="true"]')?.focus(),
+      )
       return
     }
 
@@ -154,7 +158,7 @@ export default function ActivityDetailModal({
         >
           <div>
             <label className="grid gap-1 font-medium">
-              Title
+              Title (required)
               <input
                 ref={firstControlRef}
                 type="text"
@@ -198,7 +202,7 @@ export default function ActivityDetailModal({
           </div>
           <div>
             <label className="grid gap-1 font-medium">
-              Duration (minutes)
+              Duration (minutes) (required)
               <input
                 type="number"
                 name="duration"
@@ -228,7 +232,7 @@ export default function ActivityDetailModal({
           </div>
           <div>
             <label className="grid gap-1 font-medium">
-              Estimated cost (L.E.)
+              Estimated cost (L.E.) (required)
               <input
                 type="number"
                 name="cost"
@@ -251,7 +255,7 @@ export default function ActivityDetailModal({
           <fieldset
             aria-describedby={errors.tags ? `${id}-tags-error` : undefined}
           >
-            <legend className="font-medium">Categories</legend>
+            <legend className="font-medium">Categories (optional)</legend>
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-2">
               {activityCategories.map((tag) => (
                 <label key={tag} className="flex items-center gap-1.5">

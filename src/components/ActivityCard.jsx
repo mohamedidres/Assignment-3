@@ -100,7 +100,7 @@ function ActivityCard({
               onMove(activity, activity.dayId, previousId, true, 'up')
             }
             disabled={!previousId}
-            aria-label={`Move ${title} up`}
+            aria-label={`Move up: ${title}`}
             className="rounded-md border border-slate-300 px-2 py-1 text-teal-800 disabled:text-slate-500"
           >
             Move up
@@ -109,7 +109,7 @@ function ActivityCard({
             type="button"
             onClick={() => onMove(activity, activity.dayId, downTarget, true)}
             disabled={downTarget === undefined}
-            aria-label={`Move ${title} down`}
+            aria-label={`Move down: ${title}`}
             className="rounded-md border border-slate-300 px-2 py-1 text-teal-800 disabled:text-slate-500"
           >
             Move down
@@ -120,7 +120,7 @@ function ActivityCard({
             <label className="grid min-w-0 flex-1 gap-1 text-xs font-medium">
               Move to day
               <select
-                aria-label={`Move ${title} to day`}
+                aria-label={`Move to day for ${title}`}
                 value={hasDestination ? destinationId : ''}
                 onChange={(event) => setDestinationId(event.target.value)}
                 className="w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"

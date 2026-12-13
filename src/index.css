@@ -13,3 +13,79 @@
   flex-wrap: nowrap;
   overflow: hidden;
 }
+
+:root {
+  --focus: #115e59;
+  --control: #64748b;
+}
+:is(button, input, select, textarea).border {
+  border-color: var(--control);
+}
+::placeholder {
+  color: #475569;
+  opacity: 1;
+}
+:focus-visible,
+article:focus,
+section[tabindex]:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+button.bg-teal-800:focus-visible {
+  box-shadow: 0 0 0 2px white;
+}
+.virtual-list:focus-visible {
+  outline-offset: -3px;
+}
+[data-theme='Dark'] {
+  color-scheme: dark;
+  --focus: #5eead4;
+  --control: #94a3b8;
+  --color-slate-50: #0f172a;
+  --color-slate-100: #1e293b;
+  --color-slate-200: #475569;
+  --color-slate-300: #94a3b8;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #cbd5e1;
+  --color-slate-600: #cbd5e1;
+  --color-slate-700: #e2e8f0;
+  --color-slate-900: #f8fafc;
+  --color-teal-50: #134e4a;
+  --color-teal-700: #5eead4;
+  --color-teal-900: #ccfbf1;
+  --color-amber-50: #422006;
+  --color-amber-950: #fef3c7;
+  --color-red-50: #450a0a;
+  --color-red-700: #fca5a5;
+  --color-red-900: #fecaca;
+}
+[data-theme='Dark'] .bg-white {
+  background: #172235;
+}
+[data-theme='Dark'] .text-teal-800 {
+  color: #5eead4;
+}
+[data-theme='Dark'] .bg-teal-800 {
+  background: #0f766e;
+  border: 1px solid #5eead4;
+}
+[data-theme='Dark'] ::placeholder {
+  color: #cbd5e1;
+}
+[data-theme='Dark'] dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+[data-theme='Dark'] .outline-teal-800 {
+  outline-color: var(--focus);
+}
+
+/* Keep focus outlines visible inside the board's scroll boundaries. */
+section[aria-label='Itinerary board']:focus {
+  outline-offset: -3px;
+}
+[data-theme='Dark'] progress {
+  accent-color: #5eead4;
+}
+[data-theme='Dark'] input[type='checkbox'] {
+  accent-color: #5eead4;
+}

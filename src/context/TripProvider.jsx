@@ -57,7 +57,7 @@ export default function TripProvider({ children }) {
     function handleOffline() {
       setIsOnline(false)
       setSyncRequested(false)
-      setToast({ message: 'Working offline. Changes are saved locally.' })
+      setToast({ message: 'Working offline.', statusOnly: true })
     }
 
     window.addEventListener('online', handleOnline)
@@ -106,7 +106,9 @@ export default function TripProvider({ children }) {
           setToast({ message: 'The latest server version was kept.' })
         } else {
           setToast((previous) =>
-            previous?.error ? previous : { message: 'Changes saved.' },
+            previous?.error
+              ? previous
+              : { message: 'Changes saved.', statusOnly: true },
           )
         }
       } catch (error) {
@@ -134,7 +136,10 @@ export default function TripProvider({ children }) {
             return
           }
           dispatch({ type: 'REJECT_MUTATION', payload: { id: mutation.id } })
-          setToast({ message: 'Update failed. Changes reverted.', error: true })
+          setToast({
+            message: 'Update failed (HTTP 500). Changes reverted.',
+            error: true,
+          })
           return
         }
 
@@ -143,7 +148,7 @@ export default function TripProvider({ children }) {
           ? `Synchronization failed (HTTP ${error.status}). Changes remain queued.`
           : 'Synchronization failed. Network unavailable. Changes remain queued.'
         setSyncError(message)
-        setToast({ message, error: true })
+        setToast({ message, error: true, statusOnly: true })
       }
     }
 
@@ -220,11 +225,11 @@ export default function TripProvider({ children }) {
       ? 'Offline — local save failed'
       : 'Offline — changes saved locally'
   if (isSyncing) syncStatus = 'Syncing'
-  if (conflictBlocked) syncStatus = 'Conflict requires resolution'
+  if (conflictBlocked) syncStatus = 'Conflict (HTTP 409) requires resolution'
 
   if (!history) {
     return (
-      <div role="status" aria-busy="true" className="min-h-screen bg-slate-50">
+      <div role="status" className="min-h-screen bg-slate-50">
         <p className="sr-only">Loading saved itinerary.</p>
         <div aria-hidden="true">
           <div className="border-b border-slate-200 bg-white">
@@ -291,6 +296,12 @@ export default function TripProvider({ children }) {
           onClose={() => setConflictOpen(false)}
         />
       )}
+      <p className="sr-only" role="status">
+        {!toast?.statusOnly && !toast?.error && toast?.message}
+      </p>
+      <p className="sr-only" role="alert">
+        {!toast?.statusOnly && toast?.error && toast.message}
+      </p>
       {toast && <Toast notice={toast} onDismiss={dismissToast} />}
     </TripContext.Provider>
   )
