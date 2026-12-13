@@ -7,7 +7,10 @@ import {
   useState,
 } from 'react'
 import PropTypes from 'prop-types'
-import ConflictModal from '../components/ConflictModal.jsx'
+import { ConflictModal } from '../components/LazyModals.jsx'
+import { initialState } from './tripReducer.js'
+import { createPerformanceTrip } from '../utils/seed.js'
+import { saveReset } from '../services/storage.js'
 import Toast from '../components/Toast.jsx'
 import { sendTripMutation } from '../services/api.js'
 import { loadTripData, saveTripData } from '../services/storage.js'
@@ -147,7 +150,7 @@ export default function TripProvider({ children }) {
     void sendQueuedMutation()
   }, [history, isSyncing, mode])
 
-  function queueMutation(action) {
+  const queueMutation = useCallback(function queueMutation(action) {
     dispatch({
       type: 'QUEUE_MUTATION',
       payload: {
@@ -156,9 +159,29 @@ export default function TripProvider({ children }) {
         timestamp: new Date().toISOString(),
       },
     })
-    if (isOnline && pendingCount === 0) {
-      requestSync()
+    if (navigator.onLine) {
+      setSyncRequested(true)
+      setSyncError('')
     }
+  }, [])
+  const canReset = !pendingCount && !conflict && !isSyncing
+  function resetTrip(large) {
+    if (!canReset || inFlight.current) return
+    const present = {
+      ...(large ? createPerformanceTrip() : initialState),
+      snapshotId: crypto.randomUUID(),
+    }
+    const confirmed = { past: [], present, future: [] }
+    const next = { ...confirmed, confirmed, revision: 0, pendingMutations: [] }
+    if (!saveReset(next)) {
+      setToast({ error: true, message: 'Reset failed. Check browser storage.' })
+      return
+    }
+    dispatch({ type: 'RESET_TRIP', payload: next })
+    setMode('normal')
+    setSyncError('')
+    setSyncRequested(false)
+    setToast(null)
   }
 
   function requestSync() {
@@ -231,6 +254,8 @@ export default function TripProvider({ children }) {
     <TripContext.Provider
       value={{
         state: present,
+        canReset,
+        resetTrip,
         dispatch: queueMutation,
         canUndo: past.length > 0,
         canRedo: future.length > 0,

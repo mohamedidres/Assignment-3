@@ -1,1 +1,15 @@
 @import 'tailwindcss';
+
+.virtual-list article {
+  height: 348px;
+  overflow: auto;
+}
+.virtual-list h3 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.virtual-list article ul {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}

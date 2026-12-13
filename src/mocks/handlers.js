@@ -8,7 +8,7 @@ import {
 import { applyTripMutation } from '../context/syncReducer.js'
 import { isTripHistory } from '../services/storage.js'
 
-const serverKey = 'smart-trip-planner:mock-server'
+import { serverKey, readStored, writeStored } from '../services/storage.js'
 const timestampUpdates = [
   'UPDATE_ACTIVITY',
   'MOVE_ACTIVITY',
@@ -36,7 +36,7 @@ export const handlers = [
     }
 
     try {
-      const stored = JSON.parse(localStorage.getItem(serverKey))
+      const stored = readStored(serverKey)
       if (stored?.lastMutationId === mutation.id) {
         return HttpResponse.json(stored)
       }
@@ -76,7 +76,7 @@ export const handlers = [
             revision: server.revision + 1,
             lastConflictId: mutation.id,
           }
-          localStorage.setItem(serverKey, JSON.stringify(changed))
+          writeStored(serverKey, changed)
           return conflictResponse(changed, target, mutation.id)
         }
         return conflictResponse(server, target, mutation.id)
@@ -118,7 +118,7 @@ export const handlers = [
         lastMutationId: mutation.id,
         ignored: Boolean(ignored),
       }
-      localStorage.setItem(serverKey, JSON.stringify(acknowledged))
+      writeStored(serverKey, acknowledged)
       return HttpResponse.json(acknowledged)
     } catch {
       return HttpResponse.json(

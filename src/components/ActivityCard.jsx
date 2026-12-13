@@ -1,16 +1,16 @@
-import { useState } from 'react'
+import { useState, memo } from 'react'
 import PropTypes from 'prop-types'
 import { formatMoney } from '../utils/helpers.js'
 
-export default function ActivityCard({
+function ActivityCard({
   activity,
   currency,
   destinations,
   isDragging,
   onDragChange,
-  onMoveToDay,
-  onMoveUp,
-  onMoveDown,
+  onMove,
+  previousId,
+  downTarget,
   onOpen,
 }) {
   const { id, title, notes, duration, cost, tags } = activity
@@ -25,7 +25,7 @@ export default function ActivityCard({
   function startDrag(event) {
     event.dataTransfer.setData('text/plain', id)
     event.dataTransfer.effectAllowed = 'move'
-    onDragChange({ activityId: id })
+    onDragChange({ activityId: id, activity })
   }
 
   return (
@@ -96,8 +96,10 @@ export default function ActivityCard({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={onMoveUp}
-            disabled={!onMoveUp}
+            onClick={() =>
+              onMove(activity, activity.dayId, previousId, true, 'up')
+            }
+            disabled={!previousId}
             aria-label={`Move ${title} up`}
             className="rounded-md border border-slate-300 px-2 py-1 text-teal-800 disabled:text-slate-500"
           >
@@ -105,8 +107,8 @@ export default function ActivityCard({
           </button>
           <button
             type="button"
-            onClick={onMoveDown}
-            disabled={!onMoveDown}
+            onClick={() => onMove(activity, activity.dayId, downTarget, true)}
+            disabled={downTarget === undefined}
             aria-label={`Move ${title} down`}
             className="rounded-md border border-slate-300 px-2 py-1 text-teal-800 disabled:text-slate-500"
           >
@@ -134,7 +136,7 @@ export default function ActivityCard({
             <button
               type="button"
               disabled={!hasDestination}
-              onClick={() => onMoveToDay(destinationId)}
+              onClick={() => onMove(activity, destinationId, null, true)}
               aria-label={`Move ${title} to selected day`}
               className="rounded-md border border-slate-300 px-2 py-1 text-teal-800 disabled:text-slate-500"
             >
@@ -149,6 +151,7 @@ export default function ActivityCard({
 
 ActivityCard.propTypes = {
   activity: PropTypes.shape({
+    dayId: PropTypes.string.isRequired,
     id: PropTypes.string.isRequired,
     title: PropTypes.string.isRequired,
     notes: PropTypes.string.isRequired,
@@ -165,8 +168,10 @@ ActivityCard.propTypes = {
   ).isRequired,
   isDragging: PropTypes.bool.isRequired,
   onDragChange: PropTypes.func.isRequired,
-  onMoveToDay: PropTypes.func.isRequired,
-  onMoveUp: PropTypes.func,
-  onMoveDown: PropTypes.func,
+  onMove: PropTypes.func.isRequired,
+  previousId: PropTypes.string,
+  downTarget: PropTypes.string,
   onOpen: PropTypes.func.isRequired,
 }
+
+export default memo(ActivityCard)

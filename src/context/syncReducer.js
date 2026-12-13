@@ -251,6 +251,10 @@ function replayPending(confirmed, pending) {
 
 export function syncReducer(state, event) {
   switch (event.type) {
+    case 'RESET_TRIP':
+      return state.pendingMutations.length || state.conflict
+        ? state
+        : event.payload
     case 'HYDRATE_SYNC':
       return state ?? hydrateSync(event.payload)
 
@@ -349,8 +353,23 @@ export function syncReducer(state, event) {
       }
 
       const confirmed = server?.history ?? state.confirmed
+      const next = replayPending(confirmed, state.pendingMutations.slice(1))
+      // Network JSON loses object identity. Reuse equal entities after replay.
+      const present = { ...next.present }
+      for (const key of ['days', 'activities']) {
+        const previous = state.present[key]
+        const byId = new Map(previous.map((item) => [item.id, item]))
+        const items = present[key].map((item) => {
+          const old = byId.get(item.id)
+          return old === item || JSON.stringify(old) === JSON.stringify(item)
+            ? old
+            : item
+        })
+        present[key] = sameList(previous, items) ? previous : items
+      }
       return {
-        ...replayPending(confirmed, state.pendingMutations.slice(1)),
+        ...next,
+        present,
         confirmed,
         revision: server?.revision ?? state.revision,
         conflict: null,

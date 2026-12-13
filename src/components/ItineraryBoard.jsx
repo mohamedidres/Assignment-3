@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import DayColumn from './DayColumn.jsx'
 
@@ -17,17 +17,39 @@ export default function ItineraryBoard({
 }) {
   const boardRef = useRef(null)
   const [drag, setDrag] = useState(null)
-  const columns = useMemo(
-    () =>
-      days.map((day) => ({
-        day,
-        dayActivities: activities.filter(
-          (activity) => activity.dayId === day.id,
-        ),
-      })),
-    [days, activities],
+  const [previous, setPrevious] = useState(null)
+  let columns = previous?.groups
+  if (
+    previous?.days !== days ||
+    previous.activities !== activities ||
+    previous.visibleActivities !== visibleActivities
+  ) {
+    const groups = new Map(
+      days.map((day) => [day.id, { day, all: [], visible: [] }]),
+    )
+    for (const item of activities) groups.get(item.dayId).all.push(item)
+    for (const item of visibleActivities)
+      groups.get(item.dayId).visible.push(item)
+    for (const [id, group] of groups) {
+      for (const key of ['all', 'visible']) {
+        const old = previous?.groups.get(id)?.[key]
+        if (
+          old?.length === group[key].length &&
+          old.every((item, i) => item === group[key][i])
+        )
+          group[key] = old
+      }
+    }
+    columns = groups
+    setPrevious({ groups, days, activities, visibleActivities })
+  }
+  const archive = useCallback(
+    function archive(id) {
+      boardRef.current.focus({ preventScroll: true })
+      onArchiveDay(id)
+    },
+    [onArchiveDay],
   )
-
   return (
     <>
       {hasFilters && visibleActivities.length === 0 && (
@@ -47,7 +69,7 @@ export default function ItineraryBoard({
             No active days. Add a day to start planning.
           </p>
         )}
-        {columns.map(({ day, dayActivities }) => (
+        {Array.from(columns.values()).map(({ day, all, visible }) => (
           <DayColumn
             key={day.id}
             dayId={day.id}
@@ -58,18 +80,13 @@ export default function ItineraryBoard({
             onMoveActivity={onMoveActivity}
             currency={currency}
             isUnscheduled={day.isUnscheduled}
-            onRename={(title) => onRenameDay(day.id, title)}
-            onArchive={() => {
-              boardRef.current.focus({ preventScroll: true })
-              onArchiveDay(day.id)
-            }}
-            onAddActivity={(fields) => onAddActivity(day.id, fields)}
+            onRename={onRenameDay}
+            onArchive={archive}
+            onAddActivity={onAddActivity}
             onUpdateActivity={onUpdateActivity}
             onDeleteActivity={onDeleteActivity}
-            activities={dayActivities}
-            visibleActivities={visibleActivities.filter(
-              (activity) => activity.dayId === day.id,
-            )}
+            activities={all}
+            visibleActivities={visible}
           />
         ))}
       </section>

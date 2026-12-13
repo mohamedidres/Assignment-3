@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import ActivityDetailModal from './components/ActivityDetailModal.jsx'
+import { ActivityDetailModal } from './components/LazyModals.jsx'
+import DatasetControls from './components/DatasetControls.jsx'
 import Header from './components/Header.jsx'
 import ItineraryBoard from './components/ItineraryBoard.jsx'
 import Toolbar from './components/Toolbar.jsx'
@@ -27,6 +28,18 @@ export default function App() {
     readSelectedTag(new URLSearchParams(window.location.search)),
   )
   const activeDays = useMemo(() => days.filter((day) => !day.archived), [days])
+  // Movement changes day versions, but the board only needs names and IDs.
+  const [boardDays, setBoardDays] = useState(activeDays)
+  if (
+    boardDays.length !== activeDays.length ||
+    activeDays.some(
+      (day, index) =>
+        day.id !== boardDays[index].id ||
+        day.title !== boardDays[index].title ||
+        day.isUnscheduled !== boardDays[index].isUnscheduled,
+    )
+  )
+    setBoardDays(activeDays)
   const unscheduledDay = activeDays.find((day) => day.isUnscheduled)
   const activeActivities = useMemo(() => {
     const activeDayIds = new Set(activeDays.map((day) => day.id))
@@ -109,7 +122,13 @@ export default function App() {
 
   useEffect(() => {
     if (confirmedMove?.restoreFocus) {
-      document.getElementById(`activity-${confirmedMove.activityId}`)?.focus()
+      document
+        .getElementById(`day-${confirmedMove.targetDayId}`)
+        ?.dispatchEvent(
+          new CustomEvent('focusactivity', {
+            detail: confirmedMove.activityId,
+          }),
+        )
     }
   }, [confirmedMove])
 
@@ -199,83 +218,94 @@ export default function App() {
     })
   }
 
-  function renameDay(id, title) {
-    dispatch({
-      type: 'RENAME_DAY',
-      payload: { id, title, lastModifiedAt: new Date().toISOString() },
-    })
-  }
+  const renameDay = useCallback(
+    function renameDay(id, title) {
+      dispatch({
+        type: 'RENAME_DAY',
+        payload: { id, title, lastModifiedAt: new Date().toISOString() },
+      })
+    },
+    [dispatch],
+  )
 
-  function archiveDay(id) {
-    dispatch({
-      type: 'ARCHIVE_DAY',
-      payload: { id, lastModifiedAt: new Date().toISOString() },
-    })
-  }
+  const archiveDay = useCallback(
+    function archiveDay(id) {
+      dispatch({
+        type: 'ARCHIVE_DAY',
+        payload: { id, lastModifiedAt: new Date().toISOString() },
+      })
+    },
+    [dispatch],
+  )
 
-  function addActivity(dayId, fields) {
-    dispatch({
-      type: 'ADD_ACTIVITY',
-      payload: {
-        ...fields,
-        id: crypto.randomUUID(),
-        dayId,
-        version: 1,
-        lastModifiedAt: new Date().toISOString(),
-      },
-    })
-  }
+  const addActivity = useCallback(
+    function addActivity(dayId, fields) {
+      dispatch({
+        type: 'ADD_ACTIVITY',
+        payload: {
+          ...fields,
+          id: crypto.randomUUID(),
+          dayId,
+          version: 1,
+          lastModifiedAt: new Date().toISOString(),
+        },
+      })
+    },
+    [dispatch],
+  )
 
-  function updateActivity(id, fields) {
-    dispatch({
-      type: 'UPDATE_ACTIVITY',
-      payload: { ...fields, id, lastModifiedAt: new Date().toISOString() },
-    })
-  }
+  const updateActivity = useCallback(
+    function updateActivity(id, fields) {
+      dispatch({
+        type: 'UPDATE_ACTIVITY',
+        payload: { ...fields, id, lastModifiedAt: new Date().toISOString() },
+      })
+    },
+    [dispatch],
+  )
 
-  function deleteActivity(id) {
-    dispatch({ type: 'DELETE_ACTIVITY', payload: { id } })
-  }
+  const deleteActivity = useCallback(
+    function deleteActivity(id) {
+      dispatch({ type: 'DELETE_ACTIVITY', payload: { id } })
+    },
+    [dispatch],
+  )
 
-  function moveActivity(
-    activityId,
-    targetDayId,
-    beforeActivityId,
-    restoreFocus = false,
-  ) {
-    const sourceIndex = activities.findIndex(
-      (activity) => activity.id === activityId,
-    )
-    const activity = activities[sourceIndex]
-    const destination = activeDays.find((day) => day.id === targetDayId)
-    if (!activity || !destination) {
-      return
-    }
-
-    const timestamp = new Date().toISOString()
-    const beforeIndex = activities.findIndex(
-      (item) => item.id === beforeActivityId,
-    )
-    const direction =
-      beforeActivityId === null || beforeIndex > sourceIndex ? 'down' : 'up'
-    const message =
-      activity.dayId === targetDayId
-        ? `${activity.title} moved ${direction}.`
-        : `${activity.title} moved to ${destination.title}.`
-
-    setMoveNotice({
-      activityId,
+  const moveActivity = useCallback(
+    function moveActivity(
+      activity,
       targetDayId,
-      version: activity.version + 1,
-      timestamp,
-      message,
-      restoreFocus,
-    })
-    dispatch({
-      type: 'MOVE_ACTIVITY',
-      payload: { activityId, targetDayId, beforeActivityId, timestamp },
-    })
-  }
+      beforeActivityId,
+      restoreFocus = false,
+      direction = 'down',
+    ) {
+      const activityId = activity.id
+      const destination = boardDays.find((day) => day.id === targetDayId)
+      if (!activity || !destination) {
+        return
+      }
+
+      const timestamp = new Date().toISOString()
+      const message =
+        activity.dayId === targetDayId
+          ? `${activity.title} moved ${direction}.`
+          : `${activity.title} moved to ${destination.title}.`
+
+      setMoveNotice({
+        activityId,
+        targetDayId,
+        version: activity.version + 1,
+        timestamp,
+        message,
+        restoreFocus,
+      })
+      dispatch({
+        type: 'MOVE_ACTIVITY',
+        payload: { activityId, targetDayId, beforeActivityId, timestamp },
+      })
+    },
+    [dispatch, boardDays],
+  )
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -313,8 +343,9 @@ export default function App() {
           scheduledCount={scheduledCount}
           currency={currency}
         />
+        <DatasetControls />
         <ItineraryBoard
-          days={activeDays}
+          days={boardDays}
           currency={currency}
           activities={activeActivities}
           visibleActivities={visibleActivities}
