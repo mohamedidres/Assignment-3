@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import PropTypes from 'prop-types'
 import { formatMoney } from '../utils/helpers.js'
 
@@ -18,6 +18,12 @@ export default function Header({
   const [budgetDraft, setBudgetDraft] = useState(null)
   const [theme, setTheme] = useState('Light')
   const [budgetError, setBudgetError] = useState(false)
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+  }, [theme])
+
+  const nextTheme = theme === 'Light' ? 'Dark' : 'Light'
   let budgetUsage = 'Over budget'
   if (budgetUsagePercentage !== null) {
     budgetUsage = `${Math.round(budgetUsagePercentage)}%`
@@ -51,26 +57,23 @@ export default function Header({
             <h1 className="mt-1 text-xl font-semibold">{tripName}</h1>
           </div>
 
-          <div className="flex flex-wrap items-end gap-3 text-sm">
-            <p className="pb-2 text-slate-600">
-              {isOnline ? 'Online' : 'Offline'}
-            </p>
-            <label className="grid gap-1 font-medium">
-              Theme
-              <select
-                value={theme}
-                onChange={(event) => {
-                  setTheme(event.target.value)
-                  document.documentElement.dataset.theme = event.target.value
-                }}
-                className="rounded-md border border-slate-300 bg-slate-100 px-2 py-1.5 text-slate-600"
-              >
-                <option>Light</option>
-                <option>Dark</option>
-              </select>
-            </label>
-            <div className="grid gap-1">
-              <label className="grid w-fit gap-1 font-medium">
+          <div className="space-y-1 text-sm">
+            <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
+              <p className="text-slate-600">
+                {isOnline ? 'Online' : 'Offline'}
+              </p>
+              <div className="flex items-center gap-2 font-medium">
+                Theme
+                <button
+                  type="button"
+                  aria-label={theme + ' theme, switch to ' + nextTheme}
+                  onClick={() => setTheme(nextTheme)}
+                  className="w-16 rounded-md border border-slate-300 bg-slate-100 py-1.5 text-slate-600"
+                >
+                  {theme}
+                </button>
+              </div>
+              <label className="flex items-center gap-2 font-medium">
                 Currency
                 <select
                   value={currency}
@@ -83,10 +86,10 @@ export default function Header({
                   <option value="EUR">EUR</option>
                 </select>
               </label>
-              <p id="currency-demo-rates" className="text-xs text-slate-600">
-                Fixed demo rates: 1 USD = 50 L.E. · 1 EUR = 55 L.E.
-              </p>
             </div>
+            <p id="currency-demo-rates" className="text-xs text-slate-600">
+              Fixed demo rates: 1 USD = 50 L.E. · 1 EUR = 55 L.E.
+            </p>
           </div>
         </div>
 
